@@ -65,7 +65,7 @@ export function useSiteCreateViewModel(onNotify: (msg: string) => void) {
         slug: slug.trim(),
         site_type: siteType,
         engine_preference: 'astro',
-        template_repo: templateRepo.trim() || (siteType === 'landing' ? 'astro-landing' : 'astro-blog'),
+        template_repo: templateRepo.trim() || (siteType === 'landing' ? 'template-astro-landing' : 'template-astro-blog'),
         deploy_provider: deployProvider,
         github_repo_full_name: githubRepoFullName.trim() || null,
         github_branch: githubBranch.trim() || 'main',
