@@ -237,15 +237,21 @@
 
 @media (max-width: 768px) {
   .app-nav {
-    width: 68px;
+    width: 64px;
+  }
+  .app-nav-header {
+    justify-content: center;
+    padding: 12px 6px;
   }
   .app-nav-brand-text,
   .app-nav-item-text,
-  .app-nav-collapse-btn {
+  .app-nav-collapse-btn,
+  .app-nav-theme-btn span {
     display: none;
   }
-  .app-nav-item {
+  .app-nav-item,
+  .app-nav-theme-btn {
     justify-content: center;
-    padding: 10px;
+    padding: 10px 6px;
   }
 }
