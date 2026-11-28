@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ApiError } from '@core/service/api-client.service';
 import type { DashboardSiteSummary } from '@dashboard/model/dashboard.model';
 import { dashboardDataService } from '@dashboard/service/dashboard-data.service';
+import { SitesService } from '@sites/service/sites.service';
 
 export function useDashboardViewModel() {
   const [items, setItems] = useState<DashboardSiteSummary[]>([]);
@@ -50,6 +51,16 @@ export function useDashboardViewModel() {
     };
   }, [items]);
 
+  const deleteSite = useCallback(async (siteId: string) => {
+    setError(null);
+    try {
+      await SitesService.deleteSite(siteId);
+      setItems((prev) => prev.filter((entry) => entry.site.id !== siteId));
+    } catch (err) {
+      setError(err instanceof ApiError ? err.detail : 'No se pudo eliminar el sitio.');
+    }
+  }, []);
+
   return {
     items: filteredItems,
     allCount: items.length,
@@ -59,5 +70,6 @@ export function useDashboardViewModel() {
     kpis,
     setStatusFilter,
     reload: load,
+    deleteSite,
   };
 }
