@@ -1,124 +1,201 @@
 import type { ReactNode } from 'react';
-import '@core/view/app-shell.css';
-import { HoverTooltipOverlay } from '@shared/view/HoverTooltipOverlay';
-import { ToastStack } from '@shared/view/ToastStack';
+import { NavLink } from 'react-router-dom';
+import type { ThemeMode, ToastMessage } from '@core/model/app.model';
+import { useAuth } from '@auth/viewmodel/useAuth';
 import {
+  IconArrowLeft,
+  IconArrowRight,
   IconChartBar,
   IconFileEdit,
   IconLayers,
-  IconSidebarPanel,
+  IconPlus,
+  IconRocket,
+  IconSliders,
   IconThemeContrast,
+  IconWrench,
 } from '@shared/view/SvgIcons';
-import type { AppModuleId, ThemeMode, ToastMessage } from '@core/model/app.model';
+import { HoverTooltipOverlay } from '@shared/view/HoverTooltipOverlay';
+import { ToastStack } from '@shared/view/ToastStack';
+import '@core/view/app-shell.css';
 
 interface AppShellProps {
-  activeModule: AppModuleId;
   theme: ThemeMode;
   navCollapsed: boolean;
   toasts: ToastMessage[];
-  onNavigate: (moduleId: AppModuleId) => void;
-  onToggleTheme: () => void;
   onToggleNavCollapsed: () => void;
+  onToggleTheme: () => void;
   children: ReactNode;
 }
 
-const NAV_ITEMS: {
-  id: AppModuleId;
-  label: string;
-  description: string;
-  icon: typeof IconChartBar;
-}[] = [
-  {
-    id: 'dashboard',
-    label: 'Dashboard',
-    description: 'Analítica de sitios, visitas y retención',
-    icon: IconChartBar,
-  },
-  {
-    id: 'editor',
-    label: 'Editor CMS',
-    description: 'Redacción modular con bloques y vista previa',
-    icon: IconFileEdit,
-  },
-  {
-    id: 'templates',
-    label: 'Plantillas',
-    description: 'Estéticas jerárquicas por blog, artículo y block',
-    icon: IconLayers,
-  },
-];
-
 export function AppShell({
-  activeModule,
   theme,
   navCollapsed,
   toasts,
-  onNavigate,
-  onToggleTheme,
   onToggleNavCollapsed,
+  onToggleTheme,
   children,
 }: AppShellProps) {
+  const { user, canEdit, isAdmin, logout } = useAuth();
+
   return (
-    <div className={`app-shell-layout ${navCollapsed ? 'nav-collapsed' : ''}`}>
-      <aside className="app-nav-sidebar" aria-label="Navegación de módulos">
-        <div className="app-nav-top">
+    <div className={`app-shell ${navCollapsed ? 'nav-collapsed' : ''}`}>
+      <aside className="app-nav" aria-label="Navegación principal">
+        <div className="app-nav-header">
           <div className="app-nav-brand">
-            <div className="brand-icon">&lt;/&gt;</div>
+            <span className="app-nav-logo">IS</span>
             {!navCollapsed && (
               <div className="app-nav-brand-text">
                 <strong>InkStack</strong>
-                <span>CMS Studio</span>
+                <small>{user ? `${user.full_name} (${user.role})` : 'CMS Platform'}</small>
               </div>
             )}
           </div>
+
           <button
             type="button"
-            className="btn btn-icon btn-sm"
-            data-tooltip={navCollapsed ? 'Expandir barra lateral' : 'Contraer barra lateral'}
+            className="app-nav-collapse-btn"
+            data-tooltip={navCollapsed ? 'Expandir barra lateral' : 'Colapsar barra lateral'}
             onClick={onToggleNavCollapsed}
+            aria-label={navCollapsed ? 'Expandir navegación' : 'Colapsar navegación'}
           >
-            <IconSidebarPanel size={15} />
+            {navCollapsed ? <IconArrowRight size={14} /> : <IconArrowLeft size={14} />}
           </button>
         </div>
 
-        <nav className="app-nav-links">
-          {!navCollapsed && <span className="app-nav-section-label">Módulos</span>}
-          {NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
-            const isActive = activeModule === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                className={`app-nav-item ${isActive ? 'active' : ''}`}
-                data-tooltip={navCollapsed ? `${item.label}: ${item.description}` : item.description}
-                onClick={() => onNavigate(item.id)}
-              >
-                <Icon size={17} />
-                {!navCollapsed && <span className="app-nav-item-label">{item.label}</span>}
-              </button>
-            );
-          })}
-        </nav>
-
-        <div className="app-nav-footer">
-          <button
-            type="button"
-            className="app-nav-item"
-            data-tooltip="Alternar entre tema claro y oscuro"
-            onClick={onToggleTheme}
+        <nav className="app-nav-list">
+          <NavLink
+            to="/dashboard"
+            className={({ isActive }) => `app-nav-item ${isActive ? 'active' : ''}`}
           >
-            <IconThemeContrast size={17} />
+            <IconChartBar size={17} />
             {!navCollapsed && (
-              <span className="app-nav-item-label">
-                {theme === 'dark' ? 'Tema Oscuro' : 'Tema Claro'}
+              <span className="app-nav-item-text">
+                <strong>Dashboard</strong>
+                <small>Sitios & analitica</small>
               </span>
             )}
+          </NavLink>
+
+          <NavLink
+            to="/templates"
+            className={({ isActive }) => `app-nav-item ${isActive ? 'active' : ''}`}
+          >
+            <IconLayers size={17} />
+            {!navCollapsed && (
+              <span className="app-nav-item-text">
+                <strong>Plantillas</strong>
+                <small>Estetica 3 capas</small>
+              </span>
+            )}
+          </NavLink>
+
+          <NavLink
+            to="/editor"
+            className={({ isActive }) => `app-nav-item ${isActive ? 'active' : ''}`}
+          >
+            <IconFileEdit size={17} />
+            {!navCollapsed && (
+              <span className="app-nav-item-text">
+                <strong>Editor CMS</strong>
+                <small>Documentos & SSG</small>
+              </span>
+            )}
+          </NavLink>
+
+          {canEdit && (
+            <NavLink
+              to="/sites/new"
+              className={({ isActive }) => `app-nav-item ${isActive ? 'active' : ''}`}
+            >
+              <IconPlus size={17} />
+              {!navCollapsed && (
+                <span className="app-nav-item-text">
+                  <strong>Nuevo Sitio</strong>
+                  <small>Wizard Astro</small>
+                </span>
+              )}
+            </NavLink>
+          )}
+
+          {isAdmin && (
+            <>
+              <NavLink
+                to="/integrations/deploy"
+                className={({ isActive }) => `app-nav-item ${isActive ? 'active' : ''}`}
+              >
+                <IconRocket size={17} />
+                {!navCollapsed && (
+                  <span className="app-nav-item-text">
+                    <strong>Deploy & GitHub</strong>
+                    <small>Tokens y Webhooks</small>
+                  </span>
+                )}
+              </NavLink>
+
+              <NavLink
+                to="/integrations/google"
+                className={({ isActive }) => `app-nav-item ${isActive ? 'active' : ''}`}
+              >
+                <IconChartBar size={17} />
+                {!navCollapsed && (
+                  <span className="app-nav-item-text">
+                    <strong>Google OAuth</strong>
+                    <small>GA4 & Search Console</small>
+                  </span>
+                )}
+              </NavLink>
+
+              <NavLink
+                to="/settings/apis"
+                className={({ isActive }) => `app-nav-item ${isActive ? 'active' : ''}`}
+              >
+                <IconSliders size={17} />
+                {!navCollapsed && (
+                  <span className="app-nav-item-text">
+                    <strong>API Keys</strong>
+                    <small>Lectura publica</small>
+                  </span>
+                )}
+              </NavLink>
+
+              <NavLink
+                to="/settings/security"
+                className={({ isActive }) => `app-nav-item ${isActive ? 'active' : ''}`}
+              >
+                <IconWrench size={17} />
+                {!navCollapsed && (
+                  <span className="app-nav-item-text">
+                    <strong>Seguridad</strong>
+                    <small>Usuarios & Audit Logs</small>
+                  </span>
+                )}
+              </NavLink>
+            </>
+          )}
+        </nav>
+
+        <div className="app-nav-footer" style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          <button
+            type="button"
+            className="app-nav-theme-btn"
+            onClick={onToggleTheme}
+          >
+            <IconThemeContrast size={15} />
+            {!navCollapsed && (
+              <span>{theme === 'dark' ? 'Tema Oscuro' : 'Tema Claro'}</span>
+            )}
+          </button>
+          <button
+            type="button"
+            className="app-nav-theme-btn"
+            onClick={logout}
+          >
+            <span>{navCollapsed ? 'Salir' : 'Cerrar sesion'}</span>
           </button>
         </div>
       </aside>
 
-      <div className="app-shell-main">{children}</div>
+      <div className="app-main-stage">{children}</div>
 
       <HoverTooltipOverlay />
       <ToastStack toasts={toasts} />

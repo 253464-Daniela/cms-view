@@ -80,6 +80,8 @@ export interface EditorBlock {
 }
 
 export interface PostDocument {
+  id?: string;
+  siteId?: string;
   title: string;
   excerpt: string;
   coverEnabled: boolean;
@@ -95,6 +97,46 @@ export interface PostDocument {
   showToc: boolean;
   typography: TypographySettings;
   blocks: EditorBlock[];
+  ssgPageId?: string | null;
+  lastArtifactSha256?: string | null;
+  publishedAt?: string | null;
+  updatedAt?: string | null;
+}
+
+export interface DocumentApiRecord {
+  id: string;
+  site_id: string;
+  slug: string;
+  title: string | null;
+  excerpt: string | null;
+  cover_image: string | null;
+  status: PostStatus | string;
+  category: string | null;
+  tags: string[] | null;
+  author_name: string | null;
+  seo_title: string | null;
+  seo_desc: string | null;
+  show_toc: boolean;
+  typography: Partial<TypographySettings> | null;
+  blocks_json: EditorBlock[] | { blocks?: EditorBlock[] } | null;
+  ssg_page_id: string | null;
+  last_artifact_sha256: string | null;
+  published_at: string | null;
+  updated_at: string;
+}
+
+export interface DocumentRevisionRecord {
+  id: string;
+  document_id: string;
+  version: number;
+  slug: string;
+  title: string | null;
+  excerpt: string | null;
+  status: string;
+  seo_title: string | null;
+  seo_desc: string | null;
+  change_summary: string | null;
+  created_at: string;
 }
 
 export interface DocumentStats {

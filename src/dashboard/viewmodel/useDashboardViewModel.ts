@@ -1,148 +1,63 @@
-import { useCallback, useMemo, useState } from 'react';
-import type {
-  AddSiteFormInput,
-  HistogramMode,
-  ManagedSite,
-  PeriodKey,
-  PieStyle,
-} from '@dashboard/model/dashboard.model';
-import {
-  DASHBOARD_PERIODS,
-  INITIAL_MANAGED_SITES,
-  dashboardDataService,
-} from '@dashboard/service/dashboard-data.service';
-import { sharedUtilsService } from '@shared/service/shared-utils.service';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ApiError } from '@core/service/api-client.service';
+import type { DashboardSiteSummary } from '@dashboard/model/dashboard.model';
+import { dashboardDataService } from '@dashboard/service/dashboard-data.service';
 
-export function useDashboardViewModel(onNotify: (text: string) => void) {
-  const [sites, setSites] = useState<ManagedSite[]>(INITIAL_MANAGED_SITES);
-  const [selectedSiteId, setSelectedSiteId] = useState<string>('all');
-  const [selectedPeriod, setSelectedPeriod] = useState<PeriodKey>('1w');
-  const [histMode, setHistMode] = useState<HistogramMode>('blogs');
-  const [pieStyle, setPieStyle] = useState<PieStyle>('pie');
-  const [searchQuery, setSearchQuery] = useState<string>('');
-  const [rankingLimit, setRankingLimit] = useState<number>(10);
-  const [isAddSiteOpen, setIsAddSiteOpen] = useState<boolean>(false);
+export function useDashboardViewModel() {
+  const [items, setItems] = useState<DashboardSiteSummary[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [statusFilter, setStatusFilter] = useState<string>('all');
 
-  const periodInfo = DASHBOARD_PERIODS[selectedPeriod];
-
-  const allSiteStats = useMemo(
-    () => dashboardDataService.computeSiteStats(sites, selectedPeriod),
-    [sites, selectedPeriod],
-  );
-
-  const globalSummary = useMemo(
-    () => dashboardDataService.computeGlobalSummary(allSiteStats),
-    [allSiteStats],
-  );
-
-  const activeSites = useMemo(
-    () =>
-      selectedSiteId === 'all'
-        ? allSiteStats
-        : allSiteStats.filter((s) => s.id === selectedSiteId),
-    [allSiteStats, selectedSiteId],
-  );
-
-  const focusSite = useMemo(
-    () =>
-      selectedSiteId === 'all'
-        ? allSiteStats[0] || null
-        : activeSites[0] || allSiteStats[0] || null,
-    [allSiteStats, activeSites, selectedSiteId],
-  );
-
-  const activeScopeLabel = useMemo(() => {
-    const siteName =
-      selectedSiteId === 'all' ? 'Todos los sitios' : activeSites[0]?.name || 'Todos los sitios';
-    return `${siteName} · ${periodInfo.label}`;
-  }, [selectedSiteId, activeSites, periodInfo.label]);
-
-  const histogramBars = useMemo(
-    () =>
-      dashboardDataService.buildHistogramBars(
-        allSiteStats,
-        selectedSiteId,
-        selectedPeriod,
-        histMode,
-      ),
-    [allSiteStats, selectedSiteId, selectedPeriod, histMode],
-  );
-
-  const pieSlices = useMemo(
-    () =>
-      dashboardDataService.buildPieSlices(
-        allSiteStats,
-        globalSummary.totalVisits,
-        selectedSiteId,
-        pieStyle,
-      ),
-    [allSiteStats, globalSummary.totalVisits, selectedSiteId, pieStyle],
-  );
-
-  const rankingRows = useMemo(
-    () =>
-      dashboardDataService.buildRankingRows(
-        activeSites,
-        selectedPeriod,
-        searchQuery,
-        rankingLimit,
-      ),
-    [activeSites, selectedPeriod, searchQuery, rankingLimit],
-  );
-
-  const togglePickSite = useCallback((siteId: string) => {
-    setSelectedSiteId((prev) => (siteId === 'all' || prev === siteId ? 'all' : siteId));
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const data = await dashboardDataService.loadDashboardSites();
+      setItems(data);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.detail : 'No se pudieron cargar los sitios desde cms-core-api.');
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
-  const addManagedSite = useCallback(
-    (input: AddSiteFormInput) => {
-      if (!input.name.trim()) return;
-      const newSite = dashboardDataService.createNewSite(input, sites.length);
-      setSites((prev) => [...prev, newSite]);
-      setSelectedSiteId(newSite.id);
-      setIsAddSiteOpen(false);
-      onNotify(`Sitio "${newSite.name}" agregado`);
-    },
-    [sites.length, onNotify],
-  );
+  useEffect(() => {
+    void load();
+  }, [load]);
 
-  const exportCsv = useCallback(() => {
-    const csv = dashboardDataService.buildCsvReport(activeSites, selectedPeriod);
-    sharedUtilsService.downloadFile(
-      csv,
-      `dashboard-${selectedSiteId}-${selectedPeriod}.csv`,
-      'text/csv;charset=utf-8',
+  const filteredItems = useMemo(() => {
+    if (statusFilter === 'all') return items;
+    return items.filter((entry) => entry.site.status === statusFilter);
+  }, [items, statusFilter]);
+
+  const kpis = useMemo(() => {
+    const totalSites = items.length;
+    const liveSites = items.filter((entry) => entry.site.status === 'live').length;
+    const totalBeaconViews = items.reduce(
+      (sum, entry) => sum + Number(entry.analytics?.beacon?.views_total ?? 0),
+      0,
     );
-    onNotify('Reporte CSV exportado');
-  }, [activeSites, selectedPeriod, selectedSiteId, onNotify]);
+    const totalBeaconVisitors = items.reduce(
+      (sum, entry) => sum + Number(entry.analytics?.beacon?.unique_visitors ?? 0),
+      0,
+    );
+    return {
+      totalSites,
+      liveSites,
+      totalBeaconViews,
+      totalBeaconVisitors,
+    };
+  }, [items]);
 
   return {
-    sites,
-    selectedSiteId,
-    setSelectedSiteId,
-    togglePickSite,
-    selectedPeriod,
-    setSelectedPeriod,
-    periodInfo,
-    histMode,
-    setHistMode,
-    pieStyle,
-    setPieStyle,
-    searchQuery,
-    setSearchQuery,
-    rankingLimit,
-    setRankingLimit,
-    isAddSiteOpen,
-    setIsAddSiteOpen,
-    allSiteStats,
-    globalSummary,
-    activeSites,
-    focusSite,
-    activeScopeLabel,
-    histogramBars,
-    pieSlices,
-    rankingRows,
-    addManagedSite,
-    exportCsv,
+    items: filteredItems,
+    allCount: items.length,
+    loading,
+    error,
+    statusFilter,
+    kpis,
+    setStatusFilter,
+    reload: load,
   };
 }

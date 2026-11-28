@@ -1,155 +1,151 @@
-import '@dashboard/view/dashboard.css';
-import type { PeriodConfig } from '@dashboard/model/dashboard.model';
-import { DASHBOARD_PERIODS } from '@dashboard/service/dashboard-data.service';
+import { Link } from 'react-router-dom';
+import { useAuth } from '@auth/viewmodel/useAuth';
 import { useDashboardViewModel } from '@dashboard/viewmodel/useDashboardViewModel';
-import { SummaryQuadrantsTable } from '@dashboard/view/SummaryQuadrantsTable';
-import { RetentionHistogramCard } from '@dashboard/view/RetentionHistogramCard';
-import { TrafficPieCard } from '@dashboard/view/TrafficPieCard';
-import { RankingTableCard } from '@dashboard/view/RankingTableCard';
-import { AddSiteModal } from '@dashboard/view/AddSiteModal';
-import { IconChartBar, IconPlus, IconThemeContrast } from '@shared/view/SvgIcons';
+import '@shared/view/admin-pages.css';
 
-interface DashboardViewProps {
-  onToggleTheme: () => void;
-  onNotify: (text: string) => void;
-}
-
-const PERIOD_LIST: PeriodConfig[] = Object.values(DASHBOARD_PERIODS);
-
-export function DashboardView({
-  onToggleTheme,
-  onNotify,
-}: DashboardViewProps) {
-  const vm = useDashboardViewModel(onNotify);
-
-  const selectedSiteName =
-    vm.selectedSiteId === 'all' ? null : vm.activeSites[0]?.name || null;
+export function DashboardView() {
+  const { canEdit } = useAuth();
+  const vm = useDashboardViewModel();
 
   return (
-    <>
-      <header className="topbar">
-        <div className="topbar-left">
-          <div className="brand">
-            <div className="brand-icon">
-              <IconChartBar size={15} />
-            </div>
-            <span>InkStack Analytics</span>
-          </div>
-
-          <div className="site-selector-wrap">
-            <span className="site-selector-label">Sitio administrado:</span>
-            <select
-              className="control-select"
-              value={vm.selectedSiteId}
-              data-tooltip="Filtra las visitas, el ranking y las métricas por cualquier sitio que administras"
-              onChange={(e) => vm.setSelectedSiteId(e.target.value)}
-            >
-              <option value="all">Todos los sitios ({vm.sites.length})</option>
-              {vm.sites.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name} ({s.domain})
-                </option>
-              ))}
-            </select>
-            <button
-              type="button"
-              className="btn btn-sm"
-              data-tooltip="Registra un nuevo sitio/blog administrado en el panel"
-              onClick={() => vm.setIsAddSiteOpen(true)}
-            >
-              <IconPlus size={13} />
-              <span>Sitio</span>
-            </button>
-          </div>
+    <div className="page-container">
+      <header className="page-header">
+        <div>
+          <span className="page-eyebrow">Workspace Multi-Sitio</span>
+          <h1>Dashboard Global</h1>
+          <p>Estado en vivo de tus sitios estaticos, despliegues y resumen real por fuente (BR-01/BR-02).</p>
         </div>
-
-        <div className="topbar-right">
-          <button
-            type="button"
-            className="btn btn-icon"
-            data-tooltip="Alterna entre tema claro y oscuro"
-            onClick={onToggleTheme}
+        <div className="header-actions">
+          <select
+            aria-label="Filtrar por estado"
+            value={vm.statusFilter}
+            onChange={(e) => vm.setStatusFilter(e.target.value)}
+            style={{
+              padding: '8px 12px',
+              borderRadius: 'var(--r-md)',
+              border: '1px solid var(--border-subtle)',
+              background: 'var(--bg-elevated)',
+              color: 'var(--text-primary)',
+            }}
           >
-            <IconThemeContrast size={15} />
+            <option value="all">Todos ({vm.allCount})</option>
+            <option value="live">Live</option>
+            <option value="building">Building</option>
+            <option value="draft">Draft</option>
+            <option value="error">Error</option>
+          </select>
+          <button type="button" className="btn-secondary" onClick={() => void vm.reload()}>
+            Actualizar
           </button>
-          <button
-            type="button"
-            className="btn btn-primary"
-            data-tooltip="Descarga un reporte CSV con el ranking actual y sus métricas"
-            onClick={vm.exportCsv}
-          >
-            Exportar CSV
-          </button>
+          {canEdit && (
+            <Link className="btn-primary" to="/sites/new">
+              + Nuevo sitio
+            </Link>
+          )}
         </div>
       </header>
 
-      <main className="dashboard-container">
-        <section className="filter-bar">
-          <div className="period-group">
-            <span className="filter-title">Periodo de tiempo:</span>
-            <div className="period-pills">
-              {PERIOD_LIST.map((p) => (
-                <button
-                  key={p.key}
-                  type="button"
-                  className={`period-pill ${vm.selectedPeriod === p.key ? 'active' : ''}`}
-                  data-tooltip={p.tooltip}
-                  onClick={() => vm.setSelectedPeriod(p.key)}
-                >
-                  {p.shortLabel}
-                </button>
-              ))}
-            </div>
-          </div>
+      <section className="kpi-row" style={{ marginTop: 0 }}>
+        <div className="kpi-box">
+          <span className="kpi-label">Sitios administrados</span>
+          <span className="kpi-val">{vm.kpis.totalSites}</span>
+        </div>
+        <div className="kpi-box">
+          <span className="kpi-label">Despliegues Live</span>
+          <span className="kpi-val">{vm.kpis.liveSites}</span>
+        </div>
+        <div className="kpi-box">
+          <span className="kpi-label">Vistas totales (Beacon 1st-party)</span>
+          <span className="kpi-val">{vm.kpis.totalBeaconViews}</span>
+        </div>
+        <div className="kpi-box">
+          <span className="kpi-label">Visitantes unicos (Beacon 1st-party)</span>
+          <span className="kpi-val">{vm.kpis.totalBeaconVisitors}</span>
+        </div>
+      </section>
 
-          <div className="period-meta">
-            <span>
-              Mostrando datos estáticos de: <strong>{vm.activeScopeLabel}</strong>
-            </span>
-          </div>
-        </section>
+      {vm.error && <div className="inline-alert error" role="alert">{vm.error}</div>}
 
-        <SummaryQuadrantsTable
-          globalSummary={vm.globalSummary}
-          periodLabel={vm.periodInfo.label}
-          allSiteStats={vm.allSiteStats}
-          focusSite={vm.focusSite}
-          selectedSiteId={vm.selectedSiteId}
-          onPickSite={vm.togglePickSite}
-        />
+      {vm.loading ? (
+        <div className="panel-card">
+          <p className="muted-text">Cargando sitios desde cms-core-api...</p>
+        </div>
+      ) : vm.items.length === 0 ? (
+        <div className="panel-card">
+          <h2>No hay sitios todavia</h2>
+          <p className="muted-text">
+            {canEdit
+              ? 'Crea tu primer sitio Astro Landing o Blog para empezar a redactar y publicar.'
+              : 'Solicita a un editor o administrador que cree el primer sitio.'}
+          </p>
+          {canEdit && (
+            <Link className="btn-primary" to="/sites/new">
+              Crear primer sitio
+            </Link>
+          )}
+        </div>
+      ) : (
+        <div className="cards-grid">
+          {vm.items.map(({ site, analytics }) => {
+            const beaconViews = analytics?.beacon?.views_total ?? 0;
+            const ga4Status = analytics?.ga4?.status ?? 'not_configured';
+            const uptimeStatus = analytics?.uptime?.status ?? 'not_configured';
 
-        <section className="charts-grid">
-          <RetentionHistogramCard
-            items={vm.histogramBars}
-            mode={vm.histMode}
-            onModeChange={vm.setHistMode}
-            onPickSite={vm.togglePickSite}
-          />
-          <TrafficPieCard
-            slices={vm.pieSlices}
-            totalVisits={vm.globalSummary.totalVisits}
-            pieStyle={vm.pieStyle}
-            onStyleChange={vm.setPieStyle}
-            onPickSite={vm.togglePickSite}
-          />
-        </section>
+            return (
+              <article className="panel-card" key={site.id} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                <div className="header-actions" style={{ justifyContent: 'space-between' }}>
+                  <span className="source-badge">
+                    {site.site_type} · {site.template_repo || site.engine_preference}
+                  </span>
+                  <span className={`status-pill status-${site.status}`}>{site.status}</span>
+                </div>
 
-        <RankingTableCard
-          rows={vm.rankingRows}
-          selectedSiteName={selectedSiteName}
-          periodLabel={vm.periodInfo.label}
-          searchQuery={vm.searchQuery}
-          rankingLimit={vm.rankingLimit}
-          onSearchChange={vm.setSearchQuery}
-          onLimitChange={vm.setRankingLimit}
-        />
-      </main>
+                <div>
+                  <h2 style={{ marginBottom: 4 }}>{site.name}</h2>
+                  <p className="muted-text" style={{ margin: 0 }}>
+                    Slug: <code>{site.slug}</code> · Proveedor: {site.deploy_provider}
+                  </p>
+                </div>
 
-      <AddSiteModal
-        isOpen={vm.isAddSiteOpen}
-        onClose={() => vm.setIsAddSiteOpen(false)}
-        onSave={vm.addManagedSite}
-      />
-    </>
+                {site.live_url ? (
+                  <a href={site.live_url} target="_blank" rel="noreferrer" style={{ fontSize: '0.86rem' }}>
+                    {site.live_url}
+                  </a>
+                ) : (
+                  <span className="muted-text" style={{ fontSize: '0.84rem' }}>Sin live_url publicada aun</span>
+                )}
+
+                <div className="kpi-row" style={{ marginTop: 4 }}>
+                  <div className="kpi-box">
+                    <span className="kpi-label">Beacon Vistas</span>
+                    <span className="kpi-val">{beaconViews}</span>
+                  </div>
+                  <div className="kpi-box">
+                    <span className="kpi-label">GA4</span>
+                    <span className="kpi-val" style={{ fontSize: '0.95rem' }}>{ga4Status}</span>
+                  </div>
+                  <div className="kpi-box">
+                    <span className="kpi-label">Uptime</span>
+                    <span className="kpi-val" style={{ fontSize: '0.95rem' }}>{uptimeStatus}</span>
+                  </div>
+                </div>
+
+                <div className="header-actions" style={{ marginTop: 'auto', paddingTop: 6 }}>
+                  <Link className="btn-primary" to={`/sites/${site.id}/editor`}>
+                    {canEdit ? 'Editar' : 'Ver docs'}
+                  </Link>
+                  <Link className="btn-secondary" to={`/sites/${site.id}/analytics`}>
+                    Analitica
+                  </Link>
+                  <Link className="btn-secondary" to={`/sites/${site.id}/deployments`}>
+                    Despliegues
+                  </Link>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
+    </div>
   );
 }

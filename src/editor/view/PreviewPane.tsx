@@ -36,6 +36,12 @@ interface PreviewPaneProps {
     updater: (slot: ImageSlot) => ImageSlot,
   ) => void;
   onNotify: (msg: string) => void;
+  previewSourceMode?: 'live' | 'ssg';
+  onPreviewSourceModeChange?: (mode: 'live' | 'ssg') => void;
+  realPreviewHtml?: string;
+  realPreviewLoading?: boolean;
+  realPreviewMeta?: { ssgPageId: string | null; artifactSha256: string | null } | null;
+  onRefreshRealPreview?: () => void;
 }
 
 function startPreviewImageResize(
@@ -86,6 +92,12 @@ export function PreviewPane({
   onUpdateBlock,
   onUpdateImageSlot,
   onNotify,
+  previewSourceMode = 'live',
+  onPreviewSourceModeChange,
+  realPreviewHtml = '',
+  realPreviewLoading = false,
+  realPreviewMeta = null,
+  onRefreshRealPreview,
 }: PreviewPaneProps) {
   const [copiedBlockId, setCopiedBlockId] = useState<string | null>(null);
   const [activeEditKey, setActiveEditKey] = useState<string | null>(null);
@@ -126,12 +138,49 @@ export function PreviewPane({
   return (
     <div className="pane-column preview-col">
       <div className="pane-banner preview-banner">
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
           <span className="pane-badge live">
             <IconEye size={13} />
             Vista Previa
           </span>
-          <span className="pane-subhint">Haz clic en los textos para editarlos directamente</span>
+          {onPreviewSourceModeChange && (
+            <div className="segmented">
+              <button
+                type="button"
+                className={previewSourceMode === 'live' ? 'active' : ''}
+                onClick={() => onPreviewSourceModeChange('live')}
+              >
+                Live Bloques
+              </button>
+              <button
+                type="button"
+                className={previewSourceMode === 'ssg' ? 'active' : ''}
+                onClick={() => {
+                  onPreviewSourceModeChange('ssg');
+                  if (!realPreviewHtml && onRefreshRealPreview) {
+                    onRefreshRealPreview();
+                  }
+                }}
+              >
+                Preview Real SSG
+              </button>
+            </div>
+          )}
+          {previewSourceMode === 'ssg' && onRefreshRealPreview && (
+            <button
+              type="button"
+              className="btn btn-sm"
+              disabled={realPreviewLoading}
+              onClick={onRefreshRealPreview}
+            >
+              {realPreviewLoading ? 'Compilando...' : 'Refrescar SSG'}
+            </button>
+          )}
+          <span className="pane-subhint">
+            {previewSourceMode === 'ssg'
+              ? 'HTML compilado por static-sites-generator via cms-core-api'
+              : 'Haz clic en los textos para editarlos directamente'}
+          </span>
         </div>
 
         <div className="viewport-controls">
@@ -186,6 +235,43 @@ export function PreviewPane({
 
       <section className="pane pane-preview">
         <div className="preview-viewport-frame" style={frameStyle}>
+          {previewSourceMode === 'ssg' ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', width: '100%' }}>
+              {realPreviewMeta && (
+                <div className="pane-subhint" style={{ padding: '6px 10px' }}>
+                  SSG Page ID: <code>{realPreviewMeta.ssgPageId || '—'}</code> · SHA256:{' '}
+                  <code>{realPreviewMeta.artifactSha256?.slice(0, 12) || '—'}</code>
+                </div>
+              )}
+              {realPreviewLoading ? (
+                <div style={{ padding: '24px', textAlign: 'center' }}>
+                  Compilando HTML real en static-sites-generator...
+                </div>
+              ) : realPreviewHtml ? (
+                <iframe
+                  title="Preview Real SSG"
+                  sandbox="allow-same-origin"
+                  srcDoc={realPreviewHtml}
+                  style={{
+                    width: '100%',
+                    minHeight: '640px',
+                    border: '1px solid var(--border-subtle)',
+                    borderRadius: '8px',
+                    background: '#ffffff',
+                  }}
+                />
+              ) : (
+                <div style={{ padding: '24px', textAlign: 'center' }}>
+                  <p>Aun no se ha compilado una vista previa SSG para este documento.</p>
+                  {onRefreshRealPreview && (
+                    <button type="button" className="btn btn-primary" onClick={onRefreshRealPreview}>
+                      Generar Preview Real SSG
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          ) : (
           <article>
             <header className="article-preview-header">
               {doc.coverEnabled && doc.coverImage && (
@@ -564,6 +650,7 @@ export function PreviewPane({
               })}
             </div>
           </article>
+          )}
         </div>
       </section>
     </div>

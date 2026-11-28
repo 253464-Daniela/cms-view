@@ -1,3 +1,4 @@
+import { useAuth } from '@auth/viewmodel/useAuth';
 import '@templates/view/templates.css';
 import {
   IconArrowLeft,
@@ -27,7 +28,8 @@ export function TemplatesView({
   onToggleTheme,
   onNotify,
 }: TemplatesViewProps) {
-  const vm = useTemplatesViewModel(onNotify);
+  const { canEdit } = useAuth();
+  const vm = useTemplatesViewModel(onNotify, canEdit);
 
   const canRenderEditor =
     vm.screenMode === 'editor' &&

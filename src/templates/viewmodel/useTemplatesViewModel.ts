@@ -28,13 +28,12 @@ import {
   templatesService,
 } from '@templates/service/templates.service';
 
-export function useTemplatesViewModel(onNotify: (text: string) => void) {
-  const [templates, setTemplates] = useState<AestheticTemplate[]>(() =>
-    templatesService.loadTemplates(),
-  );
+export function useTemplatesViewModel(onNotify: (text: string) => void, canEdit = true) {
+  const [templates, setTemplates] = useState<AestheticTemplate[]>([]);
   const [assignments, setAssignments] = useState<BlogScenarioAssignment[]>(() =>
-    templatesService.loadAssignments(),
+    createInitialAssignments(),
   );
+  const [loading, setLoading] = useState<boolean>(true);
 
   const [screenMode, setScreenMode] = useState<TemplateScreenMode>('admin');
   const [statusFilter, setStatusFilter] = useState<TemplateStatusFilter>('active');
@@ -57,12 +56,27 @@ export function useTemplatesViewModel(onNotify: (text: string) => void) {
   const [exportFormat, setExportFormat] = useState<TemplateExportFormat>('css');
 
   useEffect(() => {
-    templatesService.saveTemplates(templates);
-  }, [templates]);
-
-  useEffect(() => {
-    templatesService.saveAssignments(assignments);
-  }, [assignments]);
+    let active = true;
+    setLoading(true);
+    templatesService
+      .fetchTemplatesRemote()
+      .then((remote) => {
+        if (!active) return;
+        setTemplates(remote);
+        setSelectedTemplateId((prev) => prev || remote[0]?.id || '');
+      })
+      .catch(() => {
+        if (active) {
+          onNotify('No se pudieron cargar las plantillas desde cms-core-api.');
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [onNotify]);
 
   const activeTemplate = useMemo(
     () => templates.find((t) => t.id === selectedTemplateId) || templates[0] || null,
@@ -177,14 +191,16 @@ export function useTemplatesViewModel(onNotify: (text: string) => void) {
 
   const mutateActiveTemplate = useCallback(
     (updater: (prev: AestheticTemplate) => AestheticTemplate) => {
-      if (!activeTemplate) return;
+      if (!activeTemplate || !canEdit) return;
       const targetId = activeTemplate.id;
       const today = new Date().toISOString().slice(0, 10);
-      setTemplates((prev) =>
-        prev.map((tpl) => (tpl.id === targetId ? { ...updater(tpl), updatedAt: today } : tpl)),
-      );
+      const updated = { ...updater(activeTemplate), updatedAt: today };
+      setTemplates((prev) => prev.map((tpl) => (tpl.id === targetId ? updated : tpl)));
+      void templatesService.saveTemplateRemote(updated).catch(() => {
+        onNotify('Error guardando cambios de la plantilla en cms-core-api.');
+      });
     },
-    [activeTemplate],
+    [activeTemplate, canEdit, onNotify],
   );
 
   const syncContextForTemplate = useCallback((tpl: AestheticTemplate) => {
@@ -433,74 +449,100 @@ export function useTemplatesViewModel(onNotify: (text: string) => void) {
 
   const createTemplate = useCallback(
     (input: CreateTemplateInput) => {
-      const created = templatesService.createTemplate(input, templates);
-      setTemplates((prev) => [created, ...prev]);
-      setSelectedTemplateId(created.id);
-      setStatusFilter('active');
-      if (created.targetBlogId !== 'all') {
-        setSelectedBlogId(created.targetBlogId);
-      }
-      if (created.scenarios.length) {
-        setSelectedScenarioKey(created.scenarios[0]);
-      }
-      setIsCreateModalOpen(false);
-      onNotify(`Plantilla "${created.name}" creada`);
+      if (!canEdit) return;
+      void templatesService
+        .createTemplateRemote(input, templates)
+        .then((created) => {
+          setTemplates((prev) => [created, ...prev]);
+          setSelectedTemplateId(created.id);
+          setStatusFilter('active');
+          if (created.targetBlogId !== 'all') {
+            setSelectedBlogId(created.targetBlogId);
+          }
+          if (created.scenarios.length) {
+            setSelectedScenarioKey(created.scenarios[0]);
+          }
+          setIsCreateModalOpen(false);
+          onNotify(`Plantilla "${created.name}" creada`);
+        })
+        .catch(() => {
+          onNotify('No se pudo crear la plantilla en cms-core-api');
+        });
     },
-    [templates, onNotify],
+    [canEdit, templates, onNotify],
   );
 
   const duplicateTemplate = useCallback(
     (targetId?: string) => {
+      if (!canEdit) return;
       const source = targetId
         ? templates.find((t) => t.id === targetId)
         : activeTemplate;
       if (!source) return;
       const copy: AestheticTemplate = {
         ...sharedUtilsService.clone(source),
-        id: sharedUtilsService.uid('tpl'),
+        id: 'new',
         name: `${source.name} (Copia)`,
         archived: false,
         updatedAt: new Date().toISOString().slice(0, 10),
       };
-      setTemplates((prev) => [copy, ...prev]);
-      setSelectedTemplateId(copy.id);
-      setStatusFilter('active');
-      onNotify(`Plantilla duplicada como "${copy.name}"`);
+      void templatesService
+        .saveTemplateRemote(copy)
+        .then((saved) => {
+          setTemplates((prev) => [saved, ...prev]);
+          setSelectedTemplateId(saved.id);
+          setStatusFilter('active');
+          onNotify(`Plantilla duplicada como "${saved.name}"`);
+        })
+        .catch(() => {
+          onNotify('Error duplicando plantilla en cms-core-api');
+        });
     },
-    [templates, activeTemplate, onNotify],
+    [canEdit, templates, activeTemplate, onNotify],
   );
 
   const archiveTemplate = useCallback(
     (id: string) => {
+      if (!canEdit) return;
       const target = templates.find((t) => t.id === id);
       if (!target) return;
       const today = new Date().toISOString().slice(0, 10);
+      const updated = { ...target, archived: true, updatedAt: today };
       setTemplates((prev) =>
-        prev.map((t) => (t.id === id ? { ...t, archived: true, updatedAt: today } : t)),
+        prev.map((t) => (t.id === id ? updated : t)),
       );
       if (screenMode === 'editor' && selectedTemplateId === id) {
         setScreenMode('admin');
       }
-      onNotify(`Plantilla "${target.name}" archivada`);
+      void templatesService
+        .saveTemplateRemote(updated)
+        .then(() => onNotify(`Plantilla "${target.name}" archivada`))
+        .catch(() => onNotify('Error archivando plantilla en cms-core-api'));
     },
-    [templates, screenMode, selectedTemplateId, onNotify],
+    [canEdit, templates, screenMode, selectedTemplateId, onNotify],
   );
 
   const restoreTemplate = useCallback(
     (id: string) => {
+      if (!canEdit) return;
       const target = templates.find((t) => t.id === id);
       if (!target) return;
       const today = new Date().toISOString().slice(0, 10);
+      const updated = { ...target, archived: false, updatedAt: today };
       setTemplates((prev) =>
-        prev.map((t) => (t.id === id ? { ...t, archived: false, updatedAt: today } : t)),
+        prev.map((t) => (t.id === id ? updated : t)),
       );
-      onNotify(`Plantilla "${target.name}" restaurada a activas`);
+      void templatesService
+        .saveTemplateRemote(updated)
+        .then(() => onNotify(`Plantilla "${target.name}" restaurada a activas`))
+        .catch(() => onNotify('Error restaurando plantilla en cms-core-api'));
     },
-    [templates, onNotify],
+    [canEdit, templates, onNotify],
   );
 
   const deleteTemplate = useCallback(
     (id: string) => {
+      if (!canEdit) return;
       const target = templates.find((t) => t.id === id);
       const next = templates.filter((t) => t.id !== id);
       setTemplates(next);
@@ -511,24 +553,32 @@ export function useTemplatesViewModel(onNotify: (text: string) => void) {
           setScreenMode('admin');
         }
       }
-      onNotify(
-        target
-          ? `Plantilla "${target.name}" eliminada por completo`
-          : 'Plantilla eliminada por completo',
-      );
+      void templatesService
+        .deleteTemplateRemote(id)
+        .then(() =>
+          onNotify(
+            target
+              ? `Plantilla "${target.name}" eliminada por completo`
+              : 'Plantilla eliminada por completo',
+          ),
+        )
+        .catch(() => onNotify('Error eliminando plantilla en cms-core-api'));
     },
-    [templates, selectedTemplateId, screenMode, onNotify],
+    [canEdit, templates, selectedTemplateId, screenMode, onNotify],
   );
 
   const resetDefaultTemplates = useCallback(() => {
+    if (!canEdit) return;
     const defaults = createInitialTemplates();
-    const defaultAssignments = createInitialAssignments();
-    setTemplates(defaults);
-    setAssignments(defaultAssignments);
-    setSelectedTemplateId(defaults[0].id);
-    setStatusFilter('active');
-    onNotify('Catálogo de plantillas restaurado');
-  }, [onNotify]);
+    void Promise.all(defaults.map((tpl) => templatesService.saveTemplateRemote({ ...tpl, id: 'new' })))
+      .then((saved) => {
+        setTemplates((prev) => [...saved, ...prev]);
+        setSelectedTemplateId(saved[0]?.id || '');
+        setStatusFilter('active');
+        onNotify('Plantillas base creadas en cms-core-api');
+      })
+      .catch(() => onNotify('No se pudieron crear las plantillas base'));
+  }, [canEdit, onNotify]);
 
   const applyToEditor = useCallback(() => {
     if (!activeTemplate) return;
@@ -540,8 +590,6 @@ export function useTemplatesViewModel(onNotify: (text: string) => void) {
       onNotify(
         `Estética "${activeTemplate.name}" aplicada a la tipografía del Editor CMS`,
       );
-    } else {
-      onNotify('No se pudo guardar la configuración en almacenamiento local');
     }
   }, [activeTemplate, selectedArticleType, onNotify]);
 
@@ -564,6 +612,7 @@ export function useTemplatesViewModel(onNotify: (text: string) => void) {
   }, []);
 
   return {
+    loading,
     templates,
     filteredTemplates,
     assignments,

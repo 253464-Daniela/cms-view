@@ -1,16 +1,17 @@
 import type {
   BlockType,
+  DocumentApiRecord,
+  DocumentRevisionRecord,
   DocumentStats,
   EditorBlock,
   FontOption,
   ImageSlot,
   PostDocument,
+  PostStatus,
   TypographySettings,
 } from '@editor/model/editor.model';
-import { coreStorageService } from '@core/service/core-storage.service';
+import { apiRequest, type ApiTextResponse } from '@core/service/api-client.service';
 import { sharedUtilsService } from '@shared/service/shared-utils.service';
-
-export const EDITOR_STORAGE_KEY = 'inkstack_cms_mvp_v2';
 
 export const BUILTIN_PROSE_FONTS: FontOption[] = [
   { label: 'Inter (Moderna)', value: "'Inter', sans-serif" },
@@ -183,6 +184,21 @@ function escapeHtml(str: string): string {
     .replace(/'/g, '&#39;');
 }
 
+function defaultTypography(): TypographySettings {
+  return {
+    headingFont: "'Inter', sans-serif",
+    bodyFont: "'Inter', sans-serif",
+    codeFont: "'JetBrains Mono', monospace",
+    fontSize: 16,
+    lineHeight: 1.78,
+    customFonts: [],
+  };
+}
+
+function escapeFrontmatterValue(value: string | undefined): string {
+  return (value || '').replace(/[\r\n]+/g, ' ').replace(/"/g, '\\"').trim();
+}
+
 export const editorDocumentService = {
   createImageSlot(): ImageSlot {
     return {
@@ -228,35 +244,154 @@ export const editorDocumentService = {
     }
   },
 
-  loadDocument(): PostDocument {
-    const parsed = coreStorageService.getItem<PostDocument>(EDITOR_STORAGE_KEY);
-    if (!parsed) return createSamplePost();
-
-    const fallbackTypo = createSamplePost().typography;
+  createEmptyPost(siteId?: string, authorName = 'Editor'): PostDocument {
     return {
-      ...createSamplePost(),
-      ...parsed,
-      coverEnabled: typeof parsed.coverEnabled === 'boolean' ? parsed.coverEnabled : true,
-      typography: {
-        ...fallbackTypo,
-        ...(parsed.typography || {}),
-        customFonts: Array.isArray(parsed.typography?.customFonts)
-          ? parsed.typography.customFonts
-          : [],
-      },
-      blocks: Array.isArray(parsed.blocks) && parsed.blocks.length
-        ? parsed.blocks.map((b) => {
-            if (b.type === 'image' && (!Array.isArray(b.images) || !b.images.length)) {
-              return { ...b, images: [this.createImageSlot()] };
-            }
-            return b;
-          })
-        : [this.createBlock('paragraph')],
+      siteId,
+      title: 'Nuevo documento',
+      excerpt: '',
+      coverEnabled: true,
+      coverImage: '',
+      status: 'draft',
+      slug: '',
+      category: 'General',
+      tags: [],
+      author: authorName,
+      date: new Date().toISOString().slice(0, 10),
+      seoTitle: '',
+      seoDesc: '',
+      showToc: true,
+      typography: defaultTypography(),
+      blocks: [this.createBlock('paragraph')],
     };
   },
 
-  saveDocument(doc: PostDocument): boolean {
-    return coreStorageService.setItem(EDITOR_STORAGE_KEY, doc);
+  mapApiDocumentToPost(apiDoc: DocumentApiRecord): PostDocument {
+    const rawBlocks = Array.isArray(apiDoc.blocks_json)
+      ? apiDoc.blocks_json
+      : Array.isArray(apiDoc.blocks_json?.blocks)
+        ? apiDoc.blocks_json.blocks
+        : [];
+    const normalizedBlocks: EditorBlock[] = rawBlocks.length
+      ? rawBlocks.map((b) => {
+          if (b.type === 'image' && (!Array.isArray(b.images) || !b.images.length)) {
+            return { ...b, id: b.id || sharedUtilsService.uid('b'), images: [this.createImageSlot()] };
+          }
+          return { ...b, id: b.id || sharedUtilsService.uid('b') };
+        })
+      : [this.createBlock('paragraph')];
+
+    const rawStatus = apiDoc.status;
+    const status: PostStatus =
+      rawStatus === 'review' || rawStatus === 'published' ? rawStatus : 'draft';
+
+    return {
+      id: apiDoc.id,
+      siteId: apiDoc.site_id,
+      title: apiDoc.title || '',
+      excerpt: apiDoc.excerpt || '',
+      coverEnabled: Boolean(apiDoc.cover_image),
+      coverImage: apiDoc.cover_image || '',
+      status,
+      slug: apiDoc.slug,
+      category: apiDoc.category || 'General',
+      tags: Array.isArray(apiDoc.tags) ? apiDoc.tags.map(String) : [],
+      author: apiDoc.author_name || 'Editor',
+      date: (apiDoc.published_at || apiDoc.updated_at || new Date().toISOString()).slice(0, 10),
+      seoTitle: apiDoc.seo_title || '',
+      seoDesc: apiDoc.seo_desc || '',
+      showToc: Boolean(apiDoc.show_toc),
+      typography: {
+        ...defaultTypography(),
+        ...(apiDoc.typography || {}),
+        customFonts: Array.isArray(apiDoc.typography?.customFonts)
+          ? apiDoc.typography.customFonts
+          : [],
+      },
+      blocks: normalizedBlocks,
+      ssgPageId: apiDoc.ssg_page_id,
+      lastArtifactSha256: apiDoc.last_artifact_sha256,
+      publishedAt: apiDoc.published_at,
+      updatedAt: apiDoc.updated_at,
+    };
+  },
+
+  toApiDocumentPayload(doc: PostDocument, changeSummary?: string) {
+    const cleanSlug =
+      (doc.slug || sharedUtilsService.slugify(doc.title || 'documento')).trim() || 'documento';
+    return {
+      slug: cleanSlug,
+      title: doc.title.trim() || 'Sin titulo',
+      excerpt: doc.excerpt || null,
+      cover_image: doc.coverEnabled && doc.coverImage ? doc.coverImage : null,
+      status: doc.status,
+      category: doc.category || null,
+      tags: doc.tags,
+      author_name: doc.author || null,
+      seo_title: doc.seoTitle || null,
+      seo_desc: doc.seoDesc || null,
+      show_toc: doc.showToc,
+      typography: doc.typography,
+      blocks_json: doc.blocks,
+      change_summary: changeSummary || null,
+    };
+  },
+
+  async listDocuments(siteId: string): Promise<DocumentApiRecord[]> {
+    return apiRequest<DocumentApiRecord[]>(`/api/v1/sites/${siteId}/documents`);
+  },
+
+  async getDocument(documentId: string): Promise<DocumentApiRecord> {
+    return apiRequest<DocumentApiRecord>(`/api/v1/documents/${documentId}`);
+  },
+
+  async createDocument(
+    siteId: string,
+    doc: PostDocument,
+    changeSummary?: string,
+  ): Promise<DocumentApiRecord> {
+    return apiRequest<DocumentApiRecord>(`/api/v1/sites/${siteId}/documents`, {
+      method: 'POST',
+      body: this.toApiDocumentPayload(doc, changeSummary || 'Creacion inicial'),
+    });
+  },
+
+  async updateDocument(
+    documentId: string,
+    doc: PostDocument,
+    changeSummary?: string,
+  ): Promise<DocumentApiRecord> {
+    return apiRequest<DocumentApiRecord>(`/api/v1/documents/${documentId}`, {
+      method: 'PUT',
+      body: this.toApiDocumentPayload(doc, changeSummary || 'Actualizacion en editor'),
+    });
+  },
+
+  async listRevisions(documentId: string): Promise<DocumentRevisionRecord[]> {
+    return apiRequest<DocumentRevisionRecord[]>(`/api/v1/documents/${documentId}/revisions`);
+  },
+
+  async fetchRealPreview(
+    documentId: string,
+    regenerate = true,
+  ): Promise<{ html: string; ssgPageId: string | null; artifactSha256: string | null }> {
+    const res = await apiRequest<ApiTextResponse>(`/api/v1/documents/${documentId}/preview`, {
+      method: regenerate ? 'POST' : 'GET',
+      responseType: 'text',
+      timeoutMs: 45000,
+    });
+    return {
+      html: res.text,
+      ssgPageId: res.headers.get('X-SSG-Page-Id'),
+      artifactSha256: res.headers.get('X-Artifact-SHA256'),
+    };
+  },
+
+  loadDocument(): PostDocument {
+    return this.createEmptyPost();
+  },
+
+  saveDocument(): boolean {
+    return true;
   },
 
   computeStats(doc: PostDocument): DocumentStats {
@@ -401,13 +536,15 @@ export const editorDocumentService = {
   toMarkdown(doc: PostDocument): string {
     const fm = [
       '---',
-      `title: "${(doc.title || '').replace(/"/g, '\\"')}"`,
-      `slug: "${doc.slug || sharedUtilsService.slugify(doc.title)}"`,
+      `title: "${escapeFrontmatterValue(doc.title)}"`,
+      `slug: "${escapeFrontmatterValue(doc.slug || sharedUtilsService.slugify(doc.title))}"`,
       `status: "${doc.status}"`,
-      `category: "${doc.category}"`,
-      `tags: [${(doc.tags || []).map((t) => `"${t}"`).join(', ')}]`,
-      `author: "${doc.author}"`,
+      `category: "${escapeFrontmatterValue(doc.category)}"`,
+      `tags: [${(doc.tags || []).map((t) => `"${escapeFrontmatterValue(t)}"`).join(', ')}]`,
+      `author: "${escapeFrontmatterValue(doc.author)}"`,
       `date: "${doc.date}"`,
+      `seoTitle: "${escapeFrontmatterValue(doc.seoTitle)}"`,
+      `seoDesc: "${escapeFrontmatterValue(doc.seoDesc)}"`,
       '---',
       '',
     ].join('\n');
