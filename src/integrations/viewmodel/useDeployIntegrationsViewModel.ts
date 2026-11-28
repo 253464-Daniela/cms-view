@@ -10,6 +10,7 @@ export function useDeployIntegrationsViewModel(onNotify: (msg: string) => void) 
 
   const [provider, setProvider] = useState<'github' | 'webhook'>('github');
   const [accessToken, setAccessToken] = useState('');
+  const [owner, setOwner] = useState('');
   const [webhookUrl, setWebhookUrl] = useState('');
   const [webhookSecret, setWebhookSecret] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -41,12 +42,15 @@ export function useDeployIntegrationsViewModel(onNotify: (msg: string) => void) 
         access_token: accessToken.trim() || null,
         webhook_secret: webhookSecret.trim() || null,
         metadata:
-          provider === 'webhook' && webhookUrl.trim()
-            ? { webhook_url: webhookUrl.trim() }
-            : null,
+          provider === 'github' && owner.trim()
+            ? { owner: owner.trim() }
+            : provider === 'webhook' && webhookUrl.trim()
+              ? { webhook_url: webhookUrl.trim() }
+              : null,
       });
       setIntegrations((prev) => [created, ...prev]);
       setAccessToken('');
+      setOwner('');
       setWebhookUrl('');
       setWebhookSecret('');
       onNotify(`Integracion ${created.provider} guardada y cifrada.`);
@@ -73,11 +77,13 @@ export function useDeployIntegrationsViewModel(onNotify: (msg: string) => void) 
     error,
     provider,
     accessToken,
+    owner,
     webhookUrl,
     webhookSecret,
     submitting,
     setProvider,
     setAccessToken,
+    setOwner,
     setWebhookUrl,
     setWebhookSecret,
     submit,

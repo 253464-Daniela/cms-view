@@ -34,17 +34,31 @@ export function DeployIntegrationsView({ onNotify }: DeployIntegrationsViewProps
         </div>
 
         {vm.provider === 'github' ? (
-          <div className="field-group">
-            <label htmlFor="int-token">GitHub Personal Access Token (PAT)</label>
-            <input
-              id="int-token"
-              type="password"
-              required
-              value={vm.accessToken}
-              onChange={(e) => vm.setAccessToken(e.target.value)}
-              placeholder="github_pat_..."
-            />
-          </div>
+          <>
+            <div className="field-group">
+              <label htmlFor="int-owner">GitHub Owner (Usuario u Organizacion)</label>
+              <input
+                id="int-owner"
+                type="text"
+                required
+                value={vm.owner}
+                onChange={(e) => vm.setOwner(e.target.value)}
+                placeholder="ej. 253464-Daniela"
+              />
+            </div>
+
+            <div className="field-group">
+              <label htmlFor="int-token">GitHub Personal Access Token (PAT)</label>
+              <input
+                id="int-token"
+                type="password"
+                required
+                value={vm.accessToken}
+                onChange={(e) => vm.setAccessToken(e.target.value)}
+                placeholder="github_pat_..."
+              />
+            </div>
+          </>
         ) : (
           <div className="field-group">
             <label htmlFor="int-webhook-url">Webhook URL destino</label>
