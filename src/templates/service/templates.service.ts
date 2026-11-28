@@ -1,9 +1,7 @@
-import { coreStorageService } from '@core/service/core-storage.service';
-import { INITIAL_MANAGED_SITES } from '@dashboard/service/dashboard-data.service';
+import { apiRequest } from '@core/service/api-client.service';
 import {
   BUILTIN_CODE_FONTS,
   BUILTIN_PROSE_FONTS,
-  editorDocumentService,
 } from '@editor/service/editor-document.service';
 import { sharedUtilsService } from '@shared/service/shared-utils.service';
 import type {
@@ -23,11 +21,9 @@ import type {
   ResolvedArticleAesthetic,
   ResolvedBlockAesthetic,
   ScenarioDefinition,
+  ScenarioKey,
   SpacingDensity,
 } from '@templates/model/templates.model';
-
-export const TEMPLATES_STORAGE_KEY = 'inkstack_templates_mvvm_v1';
-export const ASSIGNMENTS_STORAGE_KEY = 'inkstack_template_assignments_v1';
 
 const BLOG_TAGLINES: Record<string, string> = {
   devpulse: 'Ingeniería backend, APIs y arquitectura escalable',
@@ -36,13 +32,12 @@ const BLOG_TAGLINES: Record<string, string> = {
   dbcraft: 'Motores SQL, indexación y optimización de consultas',
 };
 
-export const BLOG_PROFILES: BlogProfile[] = INITIAL_MANAGED_SITES.map((site) => ({
-  id: site.id,
-  name: site.name,
-  domain: site.domain,
-  color: site.color,
-  tagline: BLOG_TAGLINES[site.id] || 'Publicación técnica especializada',
-}));
+export const BLOG_PROFILES: BlogProfile[] = [
+  { id: 'devpulse', name: 'DevPulse', domain: 'devpulse.example', color: '#2563eb', tagline: BLOG_TAGLINES.devpulse },
+  { id: 'cloudnotes', name: 'CloudNotes', domain: 'cloudnotes.example', color: '#0ea5e9', tagline: BLOG_TAGLINES.cloudnotes },
+  { id: 'frontendlab', name: 'FrontendLab', domain: 'frontendlab.example', color: '#10b981', tagline: BLOG_TAGLINES.frontendlab },
+  { id: 'dbcraft', name: 'DBCraft', domain: 'dbcraft.example', color: '#f59e0b', tagline: BLOG_TAGLINES.dbcraft },
+];
 
 export const SCENARIO_DEFINITIONS: ScenarioDefinition[] = [
   {
@@ -539,32 +534,127 @@ function resolveWithArticleLayer<T>(
   return { value: blogValue, source: 'blog', hasOverride: false };
 }
 
+export interface TemplateApiRecord {
+  id: string;
+  owner_id: string;
+  name: string;
+  target_site_id: string | null;
+  scenarios: ScenarioKey[] | null;
+  blog_layer: (BlogAestheticLayer & { __description?: string; __archived?: boolean }) | null;
+  article_type_layers: Partial<Record<ArticleTypeKey, ArticleTypeAestheticLayer>> | null;
+  block_layers: Partial<Record<CanvasBlockType, CanvasBlockAestheticLayer>> | null;
+  created_at: string;
+  updated_at: string;
+}
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function mapApiTemplate(api: TemplateApiRecord): AestheticTemplate {
+  const defaultLayer = sharedUtilsService.clone(BLOG_AESTHETIC_PRESETS['editorial-minimal'].layer);
+  const rawLayer = api.blog_layer;
+  const { __description, __archived, ...cleanBlogLayer } = (rawLayer || {}) as Partial<BlogAestheticLayer> & {
+    __description?: string;
+    __archived?: boolean;
+  };
+  return {
+    id: api.id,
+    name: api.name,
+    description: __description || 'Plantilla jerárquica almacenada en cms-core-api.',
+    targetBlogId: api.target_site_id || 'all',
+    scenarios: Array.isArray(api.scenarios) && api.scenarios.length > 0 ? api.scenarios : ['technical-tutorial'],
+    archived: Boolean(__archived),
+    updatedAt: api.updated_at.slice(0, 10),
+    blogLayer: { ...defaultLayer, ...cleanBlogLayer },
+    articleTypeLayers: api.article_type_layers || {},
+    blockLayers: api.block_layers || {},
+  };
+}
+
+function toTemplateApiPayload(tpl: AestheticTemplate) {
+  return {
+    name: tpl.name,
+    target_site_id: UUID_REGEX.test(tpl.targetBlogId) ? tpl.targetBlogId : null,
+    scenarios: tpl.scenarios,
+    blog_layer: {
+      ...tpl.blogLayer,
+      __description: tpl.description,
+      __archived: tpl.archived,
+    },
+    article_type_layers: tpl.articleTypeLayers,
+    block_layers: tpl.blockLayers,
+  };
+}
+
+let pendingTypographyDraft: Partial<{
+  headingFont: string;
+  bodyFont: string;
+  codeFont: string;
+  fontSize: number;
+  lineHeight: number;
+  showToc: boolean;
+}> | null = null;
+
 export const templatesService = {
   loadTemplates(): AestheticTemplate[] {
-    const saved = coreStorageService.getItem<AestheticTemplate[]>(TEMPLATES_STORAGE_KEY);
-    if (Array.isArray(saved)) {
-      return saved.map((tpl) => ({
-        ...tpl,
-        archived: Boolean(tpl.archived),
-      }));
-    }
     return createInitialTemplates();
   },
 
-  saveTemplates(templates: AestheticTemplate[]): boolean {
-    return coreStorageService.setItem(TEMPLATES_STORAGE_KEY, templates);
+  saveTemplates(): boolean {
+    return true;
   },
 
   loadAssignments(): BlogScenarioAssignment[] {
-    const saved = coreStorageService.getItem<BlogScenarioAssignment[]>(ASSIGNMENTS_STORAGE_KEY);
-    if (Array.isArray(saved)) {
-      return saved;
-    }
     return createInitialAssignments();
   },
 
-  saveAssignments(assignments: BlogScenarioAssignment[]): boolean {
-    return coreStorageService.setItem(ASSIGNMENTS_STORAGE_KEY, assignments);
+  saveAssignments(): boolean {
+    return true;
+  },
+
+  async fetchTemplatesRemote(): Promise<AestheticTemplate[]> {
+    const rows = await apiRequest<TemplateApiRecord[]>('/api/v1/templates');
+    return rows.map(mapApiTemplate);
+  },
+
+  async createTemplateRemote(
+    input: CreateTemplateInput,
+    existingTemplates: AestheticTemplate[],
+  ): Promise<AestheticTemplate> {
+    const localDraft = this.createTemplate(input, existingTemplates);
+    const created = await apiRequest<TemplateApiRecord>('/api/v1/templates', {
+      method: 'POST',
+      body: toTemplateApiPayload(localDraft),
+    });
+    return mapApiTemplate(created);
+  },
+
+  async saveTemplateRemote(tpl: AestheticTemplate): Promise<AestheticTemplate> {
+    if (!UUID_REGEX.test(tpl.id)) {
+      const created = await apiRequest<TemplateApiRecord>('/api/v1/templates', {
+        method: 'POST',
+        body: toTemplateApiPayload(tpl),
+      });
+      return mapApiTemplate(created);
+    }
+    const updated = await apiRequest<TemplateApiRecord>(`/api/v1/templates/${tpl.id}`, {
+      method: 'PATCH',
+      body: toTemplateApiPayload(tpl),
+    });
+    return mapApiTemplate(updated);
+  },
+
+  async deleteTemplateRemote(id: string): Promise<void> {
+    if (!UUID_REGEX.test(id)) return;
+    await apiRequest<void>(`/api/v1/templates/${id}`, {
+      method: 'DELETE',
+      responseType: 'void',
+    });
+  },
+
+  consumePendingTypographyDraft() {
+    const current = pendingTypographyDraft;
+    pendingTypographyDraft = null;
+    return current;
   },
 
   createTemplate(input: CreateTemplateInput, existingTemplates: AestheticTemplate[]): AestheticTemplate {
@@ -809,20 +899,14 @@ export const templatesService = {
     articleType: ArticleTypeKey,
   ): boolean {
     const resolved = this.resolveArticleAesthetic(template, articleType);
-    const currentDoc = editorDocumentService.loadDocument();
-    const nextDoc = {
-      ...currentDoc,
+    pendingTypographyDraft = {
       showToc: resolved.showToc,
-      typography: {
-        ...currentDoc.typography,
-        headingFont: resolved.headingFont.value,
-        bodyFont: resolved.bodyFont.value,
-        codeFont: resolved.codeFont.value,
-        fontSize: resolved.fontSize.value,
-        lineHeight: resolved.lineHeight.value,
-      },
+      headingFont: resolved.headingFont.value,
+      bodyFont: resolved.bodyFont.value,
+      codeFont: resolved.codeFont.value,
+      fontSize: resolved.fontSize.value,
+      lineHeight: resolved.lineHeight.value,
     };
-    editorDocumentService.applyTypographyToDom(nextDoc.typography);
-    return editorDocumentService.saveDocument(nextDoc);
+    return true;
   },
 };

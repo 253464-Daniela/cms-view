@@ -15,17 +15,47 @@ import type {
 import {
   BUILTIN_CODE_FONTS,
   BUILTIN_PROSE_FONTS,
-  createSamplePost,
   editorDocumentService,
 } from '@editor/service/editor-document.service';
+import type {
+  DocumentApiRecord,
+  DocumentRevisionRecord,
+} from '@editor/model/editor.model';
+import { ApiError } from '@core/service/api-client.service';
+import { AnalyticsService } from '@analytics/service/analytics.service';
+import type { DocumentMetricsResponse } from '@analytics/model/analytics.model';
+import { DeploymentsService } from '@deployments/service/deployments.service';
+import type { SiteRecord } from '@sites/model/sites.model';
+import { SitesService } from '@sites/service/sites.service';
+import { templatesService } from '@templates/service/templates.service';
 import { sharedUtilsService } from '@shared/service/shared-utils.service';
 
-export function useEditorViewModel(onNotify: (text: string) => void) {
-  const [doc, setDoc] = useState<PostDocument>(() => editorDocumentService.loadDocument());
+export function useEditorViewModel(
+  onNotify: (text: string) => void,
+  routeSiteId?: string,
+  canEdit = true,
+) {
+  const [sites, setSites] = useState<SiteRecord[]>([]);
+  const [activeSiteId, setActiveSiteId] = useState<string>(routeSiteId || '');
+  const [documents, setDocuments] = useState<DocumentApiRecord[]>([]);
+  const [revisions, setRevisions] = useState<DocumentRevisionRecord[]>([]);
+  const [docMetrics, setDocMetrics] = useState<DocumentMetricsResponse | null>(null);
+  const [loadingDocs, setLoadingDocs] = useState<boolean>(true);
+  const [previewSourceMode, setPreviewSourceMode] = useState<'live' | 'ssg'>('live');
+  const [realPreviewHtml, setRealPreviewHtml] = useState<string>('');
+  const [realPreviewLoading, setRealPreviewLoading] = useState<boolean>(false);
+  const [realPreviewMeta, setRealPreviewMeta] = useState<{
+    ssgPageId: string | null;
+    artifactSha256: string | null;
+  } | null>(null);
+
+  const [doc, setDoc] = useState<PostDocument>(() => editorDocumentService.createEmptyPost(routeSiteId));
   const [viewMode, setViewMode] = useState<EditorViewMode>('split');
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(false);
   const [sidebarTab, setSidebarTab] = useState<SidebarTab>('publish');
-  const [saveLabel, setSaveLabel] = useState<string>('● Guardado localmente');
+  const [saveLabel, setSaveLabel] = useState<string>(
+    canEdit ? '● Listo (cms-core-api)' : '● Solo lectura',
+  );
 
   const [vpPreset, setVpPreset] = useState<string>('760xauto');
   const [vpWidth, setVpWidth] = useState<string>('760px');
@@ -44,41 +74,161 @@ export function useEditorViewModel(onNotify: (text: string) => void) {
   const [activePreviewEditKey, setActivePreviewEditKey] = useState<string | null>(null);
 
   const saveTimerRef = useRef<number | null>(null);
-  const isFirstMount = useRef<boolean>(true);
+  const skipNextAutoSaveRef = useRef<boolean>(true);
 
-  const persistNow = useCallback((nextDoc: PostDocument) => {
-    const ok = editorDocumentService.saveDocument(nextDoc);
-    if (ok) {
-      const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-      setSaveLabel(`● Guardado ${now}`);
-    } else {
-      setSaveLabel('● Sin espacio local');
+  const loadDocumentDetails = useCallback(async (documentId: string) => {
+    try {
+      const [revRows, metrics] = await Promise.all([
+        editorDocumentService.listRevisions(documentId),
+        AnalyticsService.getDocumentMetrics(documentId).catch(() => null),
+      ]);
+      setRevisions(revRows);
+      setDocMetrics(metrics);
+    } catch {
+      setRevisions([]);
     }
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    SitesService.listSites()
+      .then((rows) => {
+        if (!active) return;
+        setSites(rows);
+        const resolvedSiteId = routeSiteId || rows[0]?.id || '';
+        setActiveSiteId(resolvedSiteId);
+      })
+      .catch(() => {
+        if (active) {
+          setLoadingDocs(false);
+          onNotify('No se pudieron cargar los sitios desde cms-core-api');
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [routeSiteId, onNotify]);
+
+  useEffect(() => {
+    if (!activeSiteId) {
+      setLoadingDocs(false);
+      return;
+    }
+    let active = true;
+    setLoadingDocs(true);
+    editorDocumentService
+      .listDocuments(activeSiteId)
+      .then((docsList) => {
+        if (!active) return;
+        setDocuments(docsList);
+        const pendingTypo = templatesService.consumePendingTypographyDraft();
+        if (docsList.length > 0) {
+          const mapped = editorDocumentService.mapApiDocumentToPost(docsList[0]);
+          const nextDoc = pendingTypo
+            ? {
+                ...mapped,
+                showToc: pendingTypo.showToc ?? mapped.showToc,
+                typography: { ...mapped.typography, ...pendingTypo },
+              }
+            : mapped;
+          skipNextAutoSaveRef.current = true;
+          setDoc(nextDoc);
+          void loadDocumentDetails(docsList[0].id);
+        } else {
+          const empty = editorDocumentService.createEmptyPost(activeSiteId);
+          const nextDoc = pendingTypo
+            ? {
+                ...empty,
+                showToc: pendingTypo.showToc ?? empty.showToc,
+                typography: { ...empty.typography, ...pendingTypo },
+              }
+            : empty;
+          skipNextAutoSaveRef.current = true;
+          setDoc(nextDoc);
+          setRevisions([]);
+          setDocMetrics(null);
+        }
+      })
+      .catch(() => {
+        if (active) onNotify('No se pudieron cargar los documentos del sitio');
+      })
+      .finally(() => {
+        if (active) setLoadingDocs(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [activeSiteId, loadDocumentDetails, onNotify]);
+
+  const persistRemote = useCallback(
+    async (nextDoc: PostDocument, changeSummary?: string): Promise<DocumentApiRecord | null> => {
+      if (!canEdit || !activeSiteId) return null;
+      setSaveLabel('○ Guardando en cms-core-api...');
+      try {
+        const saved = nextDoc.id
+          ? await editorDocumentService.updateDocument(nextDoc.id, nextDoc, changeSummary)
+          : await editorDocumentService.createDocument(activeSiteId, nextDoc, changeSummary);
+
+        setDocuments((prev) => {
+          const exists = prev.some((d) => d.id === saved.id);
+          return exists ? prev.map((d) => (d.id === saved.id ? saved : d)) : [saved, ...prev];
+        });
+        if (!nextDoc.id) {
+          skipNextAutoSaveRef.current = true;
+          setDoc((prev) => ({
+            ...prev,
+            id: saved.id,
+            siteId: saved.site_id,
+            slug: saved.slug,
+            updatedAt: saved.updated_at,
+          }));
+        }
+        const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        setSaveLabel(`● Guardado ${now}`);
+        void loadDocumentDetails(saved.id);
+        return saved;
+      } catch (err) {
+        setSaveLabel('● Error al guardar');
+        onNotify(err instanceof ApiError ? err.detail : 'Error guardando documento en cms-core-api');
+        return null;
+      }
+    },
+    [canEdit, activeSiteId, loadDocumentDetails, onNotify],
+  );
+
+  const persistNow = useCallback(
+    (nextDoc: PostDocument) => {
+      void persistRemote(nextDoc);
+    },
+    [persistRemote],
+  );
 
   useEffect(() => {
     editorDocumentService.applyTypographyToDom(doc.typography);
   }, [doc.typography]);
 
   useEffect(() => {
-    if (isFirstMount.current) {
-      isFirstMount.current = false;
+    if (skipNextAutoSaveRef.current) {
+      skipNextAutoSaveRef.current = false;
       return;
     }
-    setSaveLabel('○ Guardando...');
+    if (!canEdit || !doc.id) {
+      return;
+    }
+    setSaveLabel('○ Cambios pendientes...');
     if (saveTimerRef.current !== null) {
       window.clearTimeout(saveTimerRef.current);
     }
     saveTimerRef.current = window.setTimeout(() => {
       persistNow(doc);
-    }, 280);
+    }, 900);
 
     return () => {
       if (saveTimerRef.current !== null) {
         window.clearTimeout(saveTimerRef.current);
       }
     };
-  }, [doc, persistNow]);
+  }, [doc, canEdit, persistNow]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -121,55 +271,123 @@ export function useEditorViewModel(onNotify: (text: string) => void) {
     [doc, exportMode],
   );
 
-  const updateDoc = useCallback((updater: (prev: PostDocument) => PostDocument) => {
-    setDoc(updater);
-  }, []);
+  const updateDoc = useCallback(
+    (updater: (prev: PostDocument) => PostDocument) => {
+      if (!canEdit) return;
+      setDoc(updater);
+    },
+    [canEdit],
+  );
+
+  const selectDocument = useCallback(
+    (documentId: string) => {
+      const found = documents.find((d) => d.id === documentId);
+      if (!found) return;
+      skipNextAutoSaveRef.current = true;
+      setDoc(editorDocumentService.mapApiDocumentToPost(found));
+      setRealPreviewHtml('');
+      setRealPreviewMeta(null);
+      void loadDocumentDetails(found.id);
+    },
+    [documents, loadDocumentDetails],
+  );
+
+  const refreshRealPreview = useCallback(
+    async (regenerate = true) => {
+      if (!activeSiteId) return;
+      setRealPreviewLoading(true);
+      setPreviewSourceMode('ssg');
+      try {
+        let targetDocId = doc.id;
+        if (!targetDocId || regenerate) {
+          const saved = await persistRemote(doc, 'Sync antes de preview');
+          targetDocId = saved?.id ?? targetDocId;
+        }
+        if (!targetDocId) {
+          onNotify('Guarda el documento primero para generar el preview real.');
+          return;
+        }
+        const preview = await editorDocumentService.fetchRealPreview(targetDocId, regenerate);
+        setRealPreviewHtml(preview.html);
+        setRealPreviewMeta({
+          ssgPageId: preview.ssgPageId,
+          artifactSha256: preview.artifactSha256,
+        });
+      } catch (err) {
+        onNotify(err instanceof ApiError ? err.detail : 'Error generando preview real SSG');
+      } finally {
+        setRealPreviewLoading(false);
+      }
+    },
+    [activeSiteId, doc, persistRemote, onNotify],
+  );
 
   const cycleStatus = useCallback(() => {
+    if (!canEdit) return;
     const order: PostStatus[] = ['draft', 'review', 'published'];
     setDoc((prev) => {
       const next = order[(order.indexOf(prev.status) + 1) % order.length];
       return { ...prev, status: next };
     });
-  }, []);
+  }, [canEdit]);
 
-  const publishPost = useCallback(() => {
-    setDoc((prev) => ({
-      ...prev,
+  const publishPost = useCallback(async () => {
+    if (!canEdit) {
+      onNotify('Rol viewer en modo solo lectura.');
+      return;
+    }
+    const draftToPublish: PostDocument = {
+      ...doc,
       status: 'published',
-      slug: prev.slug || sharedUtilsService.slugify(prev.title),
-    }));
-    onNotify('Artículo marcado como Publicado');
-  }, [onNotify]);
+      slug: doc.slug || sharedUtilsService.slugify(doc.title || 'documento'),
+    };
+    const saved = await persistRemote(draftToPublish, 'Publicacion desde cms-view');
+    const docId = saved?.id ?? doc.id;
+    if (!docId) return;
+    try {
+      const dep = await DeploymentsService.publishDocument(docId, {
+        change_summary: `Publicacion de "${draftToPublish.title}"`,
+      });
+      skipNextAutoSaveRef.current = true;
+      setDoc((prev) => ({ ...prev, id: docId, status: 'published' }));
+      onNotify(`Publicacion iniciada (${dep.status}) en ${dep.provider}`);
+    } catch (err) {
+      onNotify(err instanceof ApiError ? err.detail : 'Error disparando publicacion');
+    }
+  }, [canEdit, doc, persistRemote, onNotify]);
 
   const createNewBlankPost = useCallback(() => {
-    setDoc((prev) => ({
-      title: '',
-      excerpt: '',
-      coverEnabled: true,
-      coverImage: '',
-      status: 'draft',
-      slug: '',
-      category: 'Backend & APIs',
-      tags: [],
-      author: prev.author || 'Editor',
-      date: new Date().toISOString().slice(0, 10),
-      seoTitle: '',
-      seoDesc: '',
-      showToc: true,
-      typography: sharedUtilsService.clone(prev.typography),
-      blocks: [
-        editorDocumentService.createBlock('paragraph'),
-        editorDocumentService.createBlock('code'),
-      ],
-    }));
+    if (!canEdit) return;
+    const slugSuffix = Date.now().toString(36);
+    const blank: PostDocument = {
+      ...editorDocumentService.createEmptyPost(activeSiteId, doc.author || 'Editor'),
+      title: 'Nuevo articulo',
+      slug: `articulo-${slugSuffix}`,
+    };
+    skipNextAutoSaveRef.current = true;
+    setDoc(blank);
+    setRevisions([]);
+    setDocMetrics(null);
+    setRealPreviewHtml('');
+    void persistRemote(blank, 'Nuevo borrador');
     onNotify('Nuevo borrador creado');
-  }, [onNotify]);
+  }, [canEdit, activeSiteId, doc.author, persistRemote, onNotify]);
 
   const resetSamplePost = useCallback(() => {
-    setDoc(createSamplePost());
-    onNotify('Artículo de ejemplo restaurado');
-  }, [onNotify]);
+    if (!canEdit) return;
+    const starter: PostDocument = {
+      ...editorDocumentService.createEmptyPost(activeSiteId, doc.author || 'Editor'),
+      title: 'Guia inicial del sitio',
+      slug: `guia-${Date.now().toString(36)}`,
+      blocks: [
+        editorDocumentService.createBlock('h2'),
+        editorDocumentService.createBlock('paragraph'),
+      ],
+    };
+    skipNextAutoSaveRef.current = true;
+    setDoc(starter);
+    onNotify('Plantilla base cargada en el editor');
+  }, [canEdit, activeSiteId, doc.author, onNotify]);
 
   // Cover actions
   const setCoverImageUrl = useCallback(
@@ -463,6 +681,22 @@ export function useEditorViewModel(onNotify: (text: string) => void) {
   }, [doc.slug, doc.title, exportContent, exportMode]);
 
   return {
+    sites,
+    activeSiteId,
+    setActiveSiteId,
+    documents,
+    revisions,
+    docMetrics,
+    loadingDocs,
+    canEdit,
+    selectDocument,
+    saveNow: () => persistNow(doc),
+    previewSourceMode,
+    setPreviewSourceMode,
+    realPreviewHtml,
+    realPreviewLoading,
+    realPreviewMeta,
+    refreshRealPreview,
     doc,
     updateDoc,
     viewMode,

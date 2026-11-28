@@ -1,4 +1,6 @@
 import '@editor/view/editor.css';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useAuth } from '@auth/viewmodel/useAuth';
 import { useEditorViewModel } from '@editor/viewmodel/useEditorViewModel';
 import { EditorPane } from '@editor/view/EditorPane';
 import { PreviewPane } from '@editor/view/PreviewPane';
@@ -22,7 +24,10 @@ export function EditorView({
   onToggleTheme,
   onNotify,
 }: EditorViewProps) {
-  const vm = useEditorViewModel(onNotify);
+  const { id: routeSiteId } = useParams();
+  const navigate = useNavigate();
+  const { canEdit } = useAuth();
+  const vm = useEditorViewModel(onNotify, routeSiteId, canEdit);
 
   const handleUploadImageSlotFile = async (blockId: string, imageId: string, file: File) => {
     const dataUrl = await sharedUtilsService.readFileAsDataUrl(file);
@@ -52,6 +57,39 @@ export function EditorView({
           </button>
 
           <span className="save-indicator">{vm.saveLabel}</span>
+
+          {vm.sites.length > 0 && (
+            <select
+              aria-label="Sitio activo"
+              className="vp-select"
+              value={vm.activeSiteId}
+              onChange={(e) => {
+                vm.setActiveSiteId(e.target.value);
+                navigate(`/sites/${e.target.value}/editor`);
+              }}
+            >
+              {vm.sites.map((site) => (
+                <option key={site.id} value={site.id}>
+                  Sitio: {site.name}
+                </option>
+              ))}
+            </select>
+          )}
+
+          {vm.documents.length > 0 && (
+            <select
+              aria-label="Documento activo"
+              className="vp-select"
+              value={vm.doc.id || ''}
+              onChange={(e) => vm.selectDocument(e.target.value)}
+            >
+              {vm.documents.map((d) => (
+                <option key={d.id} value={d.id}>
+                  Doc: {d.title || d.slug}
+                </option>
+              ))}
+            </select>
+          )}
         </div>
 
         <div>
@@ -103,16 +141,70 @@ export function EditorView({
           >
             {vm.sidebarCollapsed ? 'Mostrar panel' : 'Ocultar panel'}
           </button>
+          {vm.canEdit && (
+            <>
+              <button
+                type="button"
+                className="btn"
+                onClick={vm.createNewBlankPost}
+              >
+                + Nuevo Doc
+              </button>
+              <button
+                type="button"
+                className="btn"
+                onClick={vm.saveNow}
+              >
+                Guardar
+              </button>
+            </>
+          )}
+          <button
+            type="button"
+            className="btn"
+            onClick={() => void vm.refreshRealPreview(true)}
+          >
+            Preview SSG
+          </button>
           <button
             type="button"
             className="btn btn-primary"
-            data-tooltip="Marca el artículo como Publicado y genera su slug si falta"
-            onClick={vm.publishPost}
+            disabled={!vm.canEdit}
+            data-tooltip={vm.canEdit ? 'Guarda y dispara publicacion en cms-core-api' : 'Rol viewer en solo lectura'}
+            onClick={() => void vm.publishPost()}
           >
             Publicar
           </button>
         </div>
       </header>
+
+      <div
+        style={{
+          display: 'flex',
+          gap: '16px',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          padding: '8px 16px',
+          background: 'var(--bg-surface)',
+          borderBottom: '1px solid var(--border-subtle)',
+          fontSize: '0.82rem',
+          color: 'var(--text-secondary)',
+        }}
+      >
+        <span>
+          <strong>Metricas Documento (Fuente: Beacon First-Party):</strong>{' '}
+          {vm.docMetrics
+            ? `${vm.docMetrics.views_total} vistas · ${vm.docMetrics.unique_visitors} visitantes · ${vm.docMetrics.sessions_total} sesiones · ${vm.docMetrics.avg_dwell_time_sec}s permanencia`
+            : 'Sin lecturas registradas aun'}
+        </span>
+        <span>
+          <strong>Revisiones:</strong> {vm.revisions.length}
+          {vm.revisions[0] ? ` (v${vm.revisions[0].version})` : ''}
+        </span>
+        {vm.activeSiteId && (
+          <Link to={`/sites/${vm.activeSiteId}/deployments`}>Ver despliegues</Link>
+        )}
+      </div>
 
       <main
         className={`workspace ${vm.sidebarCollapsed ? 'sidebar-collapsed' : ''}`}
@@ -162,6 +254,12 @@ export function EditorView({
             onUpdateBlock={vm.updateBlock}
             onUpdateImageSlot={vm.updateImageSlot}
             onNotify={onNotify}
+            previewSourceMode={vm.previewSourceMode}
+            onPreviewSourceModeChange={vm.setPreviewSourceMode}
+            realPreviewHtml={vm.realPreviewHtml}
+            realPreviewLoading={vm.realPreviewLoading}
+            realPreviewMeta={vm.realPreviewMeta}
+            onRefreshRealPreview={() => void vm.refreshRealPreview(true)}
           />
         </div>
 
