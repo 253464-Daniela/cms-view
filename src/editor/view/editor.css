@@ -1575,3 +1575,22 @@
     width: 0;
   }
 }
+
+@media (max-width: 900px) {
+  .workspace {
+    height: auto;
+    min-height: calc(100vh - var(--topbar-h));
+    overflow: visible;
+    flex-direction: column;
+  }
+
+  .panes {
+    flex-direction: column;
+    overflow: visible;
+  }
+
+  .pane-column.preview-col {
+    border-left: none;
+    border-top: 2px solid var(--border-strong);
+  }
+}

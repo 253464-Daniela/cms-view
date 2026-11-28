@@ -140,6 +140,19 @@ export function DashboardView() {
                   <Link className="btn-secondary" to={`/sites/${site.id}/deployments`}>
                     Despliegues
                   </Link>
+                  {canEdit && (
+                    <button
+                      type="button"
+                      className="btn-danger"
+                      onClick={() => {
+                        if (window.confirm(`¿Eliminar el sitio "${site.name}" (${site.slug}) y sus documentos?`)) {
+                          void vm.deleteSite(site.id);
+                        }
+                      }}
+                    >
+                      Eliminar
+                    </button>
+                  )}
                 </div>
               </article>
             );
