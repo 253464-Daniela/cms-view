@@ -1,5 +1,26 @@
-const RAW_BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined) || 'http://localhost:8080';
-export const API_BASE_URL = RAW_BASE_URL.replace(/\/+$/, '');
+declare global {
+  interface Window {
+    __ENV__?: {
+      VITE_API_BASE_URL?: string;
+    };
+  }
+}
+
+function resolveApiBaseUrl(): string {
+  // 1. Runtime window config (útil para inyección directa o Docker/Vercel)
+  if (typeof window !== 'undefined' && window.__ENV__?.VITE_API_BASE_URL) {
+    return window.__ENV__.VITE_API_BASE_URL.replace(/\/+$/, '');
+  }
+  // 2. Variable build-time Vite
+  const viteEnv = import.meta.env.VITE_API_BASE_URL as string | undefined;
+  if (viteEnv && viteEnv.trim() !== '' && viteEnv !== 'undefined') {
+    return viteEnv.replace(/\/+$/, '');
+  }
+  // 3. Si estamos en producción en navegador (no localhost), intentar inferir o fallback
+  return 'http://localhost:8080';
+}
+
+export const API_BASE_URL = resolveApiBaseUrl();
 
 const AUTH_SESSION_STORAGE_KEY = 'inkstack_auth_session_v1';
 
