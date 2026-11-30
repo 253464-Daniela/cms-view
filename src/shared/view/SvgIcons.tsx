@@ -205,6 +205,17 @@ export function IconEye(props: IconProps) {
   );
 }
 
+export function IconEyeOff(props: IconProps) {
+  return (
+    <BaseSvg {...props}>
+      <path d="M17.94 17.94A10.07 10.07 0 0 1 12 19c-6.5 0-10-7-10-7a18.45 18.45 0 0 1 5.06-5.94" />
+      <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c6.5 0 10 7 10 7a18.5 18.5 0 0 1-2.16 3.19" />
+      <path d="m14.12 14.12a3 3 0 1 1-4.24-4.24" />
+      <line x1="2" y1="2" x2="22" y2="22" />
+    </BaseSvg>
+  );
+}
+
 export function IconUser(props: IconProps) {
   return (
     <BaseSvg {...props}>

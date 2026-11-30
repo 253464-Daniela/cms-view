@@ -1,5 +1,7 @@
+import { useState } from 'react';
 import type { UserRole } from '@auth/model/auth.model';
 import { useSecurityViewModel } from '@settings/viewmodel/useSecurityViewModel';
+import { IconEye, IconEyeOff } from '@shared/view/SvgIcons';
 import '@shared/view/admin-pages.css';
 
 interface SecuritySettingsViewProps {
@@ -8,6 +10,7 @@ interface SecuritySettingsViewProps {
 
 export function SecuritySettingsView({ onNotify }: SecuritySettingsViewProps) {
   const vm = useSecurityViewModel(onNotify);
+  const [showPassword, setShowPassword] = useState(false);
 
   return (
     <div className="page-container">
@@ -49,14 +52,25 @@ export function SecuritySettingsView({ onNotify }: SecuritySettingsViewProps) {
         </div>
         <div className="field-group">
           <label htmlFor="sec-password">Contrasena</label>
-          <input
-            id="sec-password"
-            type="password"
-            required
-            minLength={8}
-            value={vm.newPassword}
-            onChange={(e) => vm.setNewPassword(e.target.value)}
-          />
+          <div className="password-input-wrap">
+            <input
+              id="sec-password"
+              type={showPassword ? 'text' : 'password'}
+              required
+              minLength={8}
+              value={vm.newPassword}
+              onChange={(e) => vm.setNewPassword(e.target.value)}
+            />
+            <button
+              type="button"
+              className="password-toggle-btn"
+              aria-label={showPassword ? 'Ocultar contrasena' : 'Ver contrasena'}
+              title={showPassword ? 'Ocultar contrasena' : 'Ver contrasena'}
+              onClick={() => setShowPassword((prev) => !prev)}
+            >
+              {showPassword ? <IconEyeOff size={16} /> : <IconEye size={16} />}
+            </button>
+          </div>
         </div>
         <div className="field-group">
           <label htmlFor="sec-role">Rol</label>
