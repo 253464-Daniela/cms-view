@@ -699,10 +699,24 @@ export function useEditorViewModel(
         lineHeight: layer.lineHeight,
       });
       if (canEdit && activeSiteId) {
+        const previousAssigned = templates.filter(
+          (t) => t.id !== tpl.id && t.targetBlogId === activeSiteId,
+        );
         const updatedTpl: AestheticTemplate = { ...tpl, targetBlogId: activeSiteId };
-        setTemplates((prev) => prev.map((t) => (t.id === tpl.id ? updatedTpl : t)));
+        setTemplates((prev) =>
+          prev.map((t) => {
+            if (t.id === tpl.id) return updatedTpl;
+            if (t.targetBlogId === activeSiteId) return { ...t, targetBlogId: 'all' };
+            return t;
+          }),
+        );
         try {
-          await templatesService.saveTemplateRemote(updatedTpl);
+          await Promise.all([
+            ...previousAssigned.map((oldTpl) =>
+              templatesService.saveTemplateRemote({ ...oldTpl, targetBlogId: 'all' }),
+            ),
+            templatesService.saveTemplateRemote(updatedTpl),
+          ]);
           onNotify(`Plantilla "${tpl.name}" asignada al sitio y aplicada al editor.`);
         } catch {
           onNotify(`Tipografía de "${tpl.name}" aplicada al editor.`);
