@@ -128,12 +128,16 @@ export function PreviewPane({
       }
     : {};
 
+  const isSsgMode = previewSourceMode === 'ssg';
   const frameStyle = {
     ...templateStyle,
     ...(viewMode === 'preview'
       ? {
           width: normalizeCssDimension(vpWidth, '760px'),
-          height: normalizeCssDimension(vpHeight, 'auto'),
+          height:
+            isSsgMode && (!vpHeight || vpHeight === 'auto')
+              ? '100%'
+              : normalizeCssDimension(vpHeight, 'auto'),
         }
       : {}),
   };
@@ -254,10 +258,23 @@ export function PreviewPane({
         </div>
       </div>
 
-      <section className="pane pane-preview">
-        <div className="preview-viewport-frame" style={frameStyle}>
+      <section className={`pane pane-preview${isSsgMode ? ' pane-preview-ssg' : ''}`}>
+        <div
+          className={`preview-viewport-frame${isSsgMode ? ' preview-viewport-frame--ssg' : ''}`}
+          style={frameStyle}
+        >
           {previewSourceMode === 'ssg' ? (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', width: '100%' }}>
+            <div
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '10px',
+                width: '100%',
+                height: '100%',
+                flex: 1,
+                minHeight: 0,
+              }}
+            >
               {realPreviewMeta && (
                 <div className="pane-subhint" style={{ padding: '6px 10px' }}>
                   SSG Page ID: <code>{realPreviewMeta.ssgPageId || '—'}</code> · SHA256:{' '}
@@ -275,7 +292,9 @@ export function PreviewPane({
                   srcDoc={realPreviewHtml}
                   style={{
                     width: '100%',
-                    minHeight: '640px',
+                    height: '100%',
+                    flex: 1,
+                    minHeight: 'calc(100vh - 170px)',
                     border: '1px solid var(--border-subtle)',
                     borderRadius: '8px',
                     background: '#ffffff',
