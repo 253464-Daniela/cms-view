@@ -27,6 +27,7 @@ import type { DocumentMetricsResponse } from '@analytics/model/analytics.model';
 import { DeploymentsService } from '@deployments/service/deployments.service';
 import type { SiteRecord } from '@sites/model/sites.model';
 import { SitesService } from '@sites/service/sites.service';
+import type { AestheticTemplate } from '@templates/model/templates.model';
 import { templatesService } from '@templates/service/templates.service';
 import { sharedUtilsService } from '@shared/service/shared-utils.service';
 
@@ -36,6 +37,7 @@ export function useEditorViewModel(
   canEdit = true,
 ) {
   const [sites, setSites] = useState<SiteRecord[]>([]);
+  const [templates, setTemplates] = useState<AestheticTemplate[]>([]);
   const [activeSiteId, setActiveSiteId] = useState<string>(routeSiteId || '');
   const [documents, setDocuments] = useState<DocumentApiRecord[]>([]);
   const [revisions, setRevisions] = useState<DocumentRevisionRecord[]>([]);
@@ -91,10 +93,14 @@ export function useEditorViewModel(
 
   useEffect(() => {
     let active = true;
-    SitesService.listSites()
-      .then((rows) => {
+    Promise.all([
+      SitesService.listSites(),
+      templatesService.fetchTemplatesRemote().catch(() => []),
+    ])
+      .then(([rows, tplRows]) => {
         if (!active) return;
         setSites(rows);
+        setTemplates(tplRows);
         const resolvedSiteId = routeSiteId || rows[0]?.id || '';
         setActiveSiteId(resolvedSiteId);
       })
@@ -680,8 +686,37 @@ export function useEditorViewModel(
     sharedUtilsService.downloadFile(exportContent, `${slug}.${ext}`);
   }, [doc.slug, doc.title, exportContent, exportMode]);
 
+  const applyTemplateToSite = useCallback(
+    async (templateId: string) => {
+      const tpl = templates.find((t) => t.id === templateId);
+      if (!tpl) return;
+      const layer = tpl.blogLayer;
+      updateTypography({
+        headingFont: layer.headingFont,
+        bodyFont: layer.bodyFont,
+        codeFont: layer.codeFont,
+        fontSize: layer.baseFontSize,
+        lineHeight: layer.lineHeight,
+      });
+      if (canEdit && activeSiteId) {
+        const updatedTpl: AestheticTemplate = { ...tpl, targetBlogId: activeSiteId };
+        setTemplates((prev) => prev.map((t) => (t.id === tpl.id ? updatedTpl : t)));
+        try {
+          await templatesService.saveTemplateRemote(updatedTpl);
+          onNotify(`Plantilla "${tpl.name}" asignada al sitio y aplicada al editor.`);
+        } catch {
+          onNotify(`Tipografía de "${tpl.name}" aplicada al editor.`);
+        }
+      } else {
+        onNotify(`Tipografía de "${tpl.name}" aplicada al editor.`);
+      }
+    },
+    [templates, canEdit, activeSiteId, updateTypography, onNotify],
+  );
+
   return {
     sites,
+    templates,
     activeSiteId,
     setActiveSiteId,
     documents,
@@ -757,5 +792,6 @@ export function useEditorViewModel(
     importGoogleFont,
     importLocalFontFile,
     removeCustomFont,
+    applyTemplateToSite,
   };
 }

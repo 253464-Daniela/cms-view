@@ -270,6 +270,9 @@ export function EditorView({
           sidebarTab={vm.sidebarTab}
           allProseFonts={vm.allProseFonts}
           allCodeFonts={vm.allCodeFonts}
+          templates={vm.templates}
+          activeSiteId={vm.activeSiteId}
+          onApplyTemplate={(templateId) => void vm.applyTemplateToSite(templateId)}
           onTabChange={vm.setSidebarTab}
           onCloseSidebar={() => vm.setSidebarCollapsed(true)}
           onUpdateDoc={vm.updateDoc}

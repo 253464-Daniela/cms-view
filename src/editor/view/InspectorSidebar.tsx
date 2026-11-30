@@ -9,6 +9,7 @@ import type {
   SidebarTab,
   TypographySettings,
 } from '@editor/model/editor.model';
+import type { AestheticTemplate } from '@templates/model/templates.model';
 import { sharedUtilsService } from '@shared/service/shared-utils.service';
 import { IconClose } from '@shared/view/SvgIcons';
 
@@ -19,6 +20,9 @@ interface InspectorSidebarProps {
   sidebarTab: SidebarTab;
   allProseFonts: FontOption[];
   allCodeFonts: FontOption[];
+  templates?: AestheticTemplate[];
+  activeSiteId?: string;
+  onApplyTemplate?: (templateId: string) => void;
   onTabChange: (tab: SidebarTab) => void;
   onCloseSidebar: () => void;
   onUpdateDoc: (updater: (prev: PostDocument) => PostDocument) => void;
@@ -40,6 +44,9 @@ export function InspectorSidebar({
   sidebarTab,
   allProseFonts,
   allCodeFonts,
+  templates = [],
+  activeSiteId = '',
+  onApplyTemplate,
   onTabChange,
   onCloseSidebar,
   onUpdateDoc,
@@ -263,6 +270,33 @@ export function InspectorSidebar({
 
         {sidebarTab === 'typography' && (
           <div className="sidebar-panel">
+            {templates.length > 0 && onApplyTemplate && (
+              <div className="form-group">
+                <label className="form-label" htmlFor="editor-template-select">
+                  Plantilla del sitio
+                </label>
+                <select
+                  id="editor-template-select"
+                  className="control"
+                  value={
+                    templates.find((t) => !t.archived && t.targetBlogId === activeSiteId)?.id || ''
+                  }
+                  onChange={(e) => {
+                    if (e.target.value) onApplyTemplate(e.target.value);
+                  }}
+                >
+                  <option value="">Selecciona una plantilla...</option>
+                  {templates
+                    .filter((t) => !t.archived)
+                    .map((tpl) => (
+                      <option key={tpl.id} value={tpl.id}>
+                        {tpl.name}
+                      </option>
+                    ))}
+                </select>
+              </div>
+            )}
+
             <div className="form-group">
               <label className="form-label">Tipografía de Títulos</label>
               <select
