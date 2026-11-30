@@ -260,6 +260,9 @@ export function EditorView({
             realPreviewLoading={vm.realPreviewLoading}
             realPreviewMeta={vm.realPreviewMeta}
             onRefreshRealPreview={() => void vm.refreshRealPreview(true)}
+            activeTemplate={
+              vm.templates.find((t) => !t.archived && t.targetBlogId === vm.activeSiteId) || null
+            }
           />
         </div>
 

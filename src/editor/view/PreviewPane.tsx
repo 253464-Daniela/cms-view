@@ -6,6 +6,7 @@ import type {
   ImageSlot,
   PostDocument,
 } from '@editor/model/editor.model';
+import type { AestheticTemplate } from '@templates/model/templates.model';
 import { editorDocumentService } from '@editor/service/editor-document.service';
 import { sharedUtilsService } from '@shared/service/shared-utils.service';
 import {
@@ -42,6 +43,7 @@ interface PreviewPaneProps {
   realPreviewLoading?: boolean;
   realPreviewMeta?: { ssgPageId: string | null; artifactSha256: string | null } | null;
   onRefreshRealPreview?: () => void;
+  activeTemplate?: AestheticTemplate | null;
 }
 
 function startPreviewImageResize(
@@ -98,6 +100,7 @@ export function PreviewPane({
   realPreviewLoading = false,
   realPreviewMeta = null,
   onRefreshRealPreview,
+  activeTemplate = null,
 }: PreviewPaneProps) {
   const [copiedBlockId, setCopiedBlockId] = useState<string | null>(null);
   const [activeEditKey, setActiveEditKey] = useState<string | null>(null);
@@ -109,13 +112,29 @@ export function PreviewPane({
     .slice(0, 2)
     .toUpperCase();
 
-  const frameStyle =
-    viewMode === 'preview'
+  const templateStyle: Record<string, string> = activeTemplate
+    ? {
+        '--bg-surface': activeTemplate.blogLayer.surfaceBg,
+        '--bg-app': activeTemplate.blogLayer.surfaceSubtle,
+        '--bg-subtle': activeTemplate.blogLayer.surfaceSubtle,
+        '--text-primary': activeTemplate.blogLayer.textPrimary,
+        '--text-secondary': activeTemplate.blogLayer.textSecondary,
+        '--accent': activeTemplate.blogLayer.accentColor,
+        '--border': activeTemplate.blogLayer.borderColor,
+        background: activeTemplate.blogLayer.surfaceBg,
+        color: activeTemplate.blogLayer.textPrimary,
+      }
+    : {};
+
+  const frameStyle = {
+    ...templateStyle,
+    ...(viewMode === 'preview'
       ? {
           width: normalizeCssDimension(vpWidth, '760px'),
           height: normalizeCssDimension(vpHeight, 'auto'),
         }
-      : undefined;
+      : {}),
+  };
 
   const calloutIcons: Record<string, ReactNode> = {
     info: <IconInfo size={15} />,
