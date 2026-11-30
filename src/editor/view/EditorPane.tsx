@@ -201,8 +201,57 @@ function startCornerResize(
   document.addEventListener('mouseup', onUp);
 }
 
+interface SectionAnchorOption {
+  href: string;
+  label: string;
+}
+
+const FEATURE_ICON_OPTIONS = [
+  { value: '', label: 'Sin icono' },
+  { value: '⚡', label: '⚡ Rayo' },
+  { value: '🚀', label: '🚀 Cohete' },
+  { value: '🔒', label: '🔒 Seguridad' },
+  { value: '📈', label: '📈 Métricas' },
+  { value: '✨', label: '✨ Destacado' },
+  { value: '🎯', label: '🎯 Objetivo' },
+  { value: '💡', label: '💡 Idea' },
+  { value: '🛠️', label: '🛠️ Herramientas' },
+  { value: '🌐', label: '🌐 Web' },
+  { value: '💬', label: '💬 Soporte' },
+  { value: '✅', label: '✅ Check' },
+];
+
+function buildSectionAnchors(blocks: EditorBlock[]): SectionAnchorOption[] {
+  const out: SectionAnchorOption[] = [];
+  const seen = new Set<string>();
+  const add = (href: string, label: string) => {
+    if (!seen.has(href)) {
+      seen.add(href);
+      out.push({ href, label });
+    }
+  };
+  for (const b of blocks) {
+    if ((b.type === 'h2' || b.type === 'h3') && (b.text || '').trim()) {
+      const slug = (b.text || '')
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/(^-|-$)/g, '');
+      add(`#${slug || b.id}`, `Título: ${b.text}`);
+    } else if (b.type === 'hero') add('#hero', `Hero: ${b.title || 'Principal'}`);
+    else if (b.type === 'features') add('#features', `Features: ${b.title || 'Características'}`);
+    else if (b.type === 'stats') add('#estadisticas', `Estadísticas: ${b.title || 'Métricas'}`);
+    else if (b.type === 'cta') add('#cta', `Banner CTA: ${b.title || 'Acción'}`);
+    else if (b.type === 'faq') add('#faq', `FAQ: ${b.title || 'Preguntas'}`);
+    else if (b.type === 'contact') add('#contacto', `Contacto: ${b.title || 'Contacto'}`);
+  }
+  return out;
+}
+
 interface BlockCardProps {
   block: EditorBlock;
+  availableSections?: SectionAnchorOption[];
   index: number;
   isFocused: boolean;
   isDragging: boolean;
@@ -230,6 +279,7 @@ interface BlockCardProps {
 
 function EditorBlockCard({
   block,
+  availableSections = [],
   isFocused,
   isDragging,
   dropPosition,
@@ -710,13 +760,32 @@ function EditorBlockCard({
               value={block.ctaLabel || ''}
               onChange={(e) => onUpdateBlock((b) => ({ ...b, ctaLabel: e.target.value }))}
             />
-            <input
-              type="text"
-              className="form-input"
-              placeholder="URL botón principal (#contacto)"
-              value={block.ctaUrl || ''}
-              onChange={(e) => onUpdateBlock((b) => ({ ...b, ctaUrl: e.target.value }))}
-            />
+            <div style={{ display: 'flex', gap: '6px' }}>
+              <select
+                aria-label="Sección destino botón principal"
+                className="form-input"
+                value={availableSections.some((s) => s.href === block.ctaUrl) ? block.ctaUrl : '__custom__'}
+                onChange={(e) => {
+                  if (e.target.value !== '__custom__') {
+                    onUpdateBlock((b) => ({ ...b, ctaUrl: e.target.value }));
+                  }
+                }}
+              >
+                <option value="__custom__">URL personalizada...</option>
+                {availableSections.map((sec) => (
+                  <option key={sec.href} value={sec.href}>
+                    {sec.label}
+                  </option>
+                ))}
+              </select>
+              <input
+                type="text"
+                className="form-input"
+                placeholder="#contacto o https://..."
+                value={block.ctaUrl || ''}
+                onChange={(e) => onUpdateBlock((b) => ({ ...b, ctaUrl: e.target.value }))}
+              />
+            </div>
           </div>
           {block.type === 'hero' && (
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
@@ -727,13 +796,32 @@ function EditorBlockCard({
                 value={block.secondaryLabel || ''}
                 onChange={(e) => onUpdateBlock((b) => ({ ...b, secondaryLabel: e.target.value }))}
               />
-              <input
-                type="text"
-                className="form-input"
-                placeholder="URL botón secundario"
-                value={block.secondaryUrl || ''}
-                onChange={(e) => onUpdateBlock((b) => ({ ...b, secondaryUrl: e.target.value }))}
-              />
+              <div style={{ display: 'flex', gap: '6px' }}>
+                <select
+                  aria-label="Sección destino botón secundario"
+                  className="form-input"
+                  value={availableSections.some((s) => s.href === block.secondaryUrl) ? block.secondaryUrl : '__custom__'}
+                  onChange={(e) => {
+                    if (e.target.value !== '__custom__') {
+                      onUpdateBlock((b) => ({ ...b, secondaryUrl: e.target.value }));
+                    }
+                  }}
+                >
+                  <option value="__custom__">URL personalizada...</option>
+                  {availableSections.map((sec) => (
+                    <option key={sec.href} value={sec.href}>
+                      {sec.label}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  type="text"
+                  className="form-input"
+                  placeholder="#features o https://..."
+                  value={block.secondaryUrl || ''}
+                  onChange={(e) => onUpdateBlock((b) => ({ ...b, secondaryUrl: e.target.value }))}
+                />
+              </div>
             </div>
           )}
         </div>
@@ -751,17 +839,20 @@ function EditorBlockCard({
               key={idx}
               style={{
                 display: 'grid',
-                gridTemplateColumns: block.type === 'features' ? '64px 1fr 1.4fr auto' : '1fr 1.4fr auto',
+                gridTemplateColumns: block.type === 'features' ? '130px 1fr 1.4fr auto' : '1fr 1.4fr auto',
                 gap: '6px',
                 alignItems: 'center',
               }}
             >
               {block.type === 'features' && (
-                <input
-                  type="text"
+                <select
+                  aria-label="Icono de tarjeta"
                   className="form-input"
-                  placeholder="⚡"
-                  value={item.badge || ''}
+                  value={
+                    FEATURE_ICON_OPTIONS.some((opt) => opt.value === (item.badge || ''))
+                      ? item.badge || ''
+                      : ''
+                  }
                   onChange={(e) =>
                     onUpdateBlock((b) => ({
                       ...b,
@@ -770,7 +861,13 @@ function EditorBlockCard({
                       ),
                     }))
                   }
-                />
+                >
+                  {FEATURE_ICON_OPTIONS.map((opt) => (
+                    <option key={opt.label} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
               )}
               <input
                 type="text"
@@ -1252,10 +1349,13 @@ export function EditorPane({
           </div>
 
           <div className="blocks-list">
-            {doc.blocks.map((block, index) => (
+            {(() => {
+              const availableSections = buildSectionAnchors(doc.blocks);
+              return doc.blocks.map((block, index) => (
               <EditorBlockCard
                 key={block.id}
                 block={block}
+                availableSections={availableSections}
                 index={index}
                 isFocused={focusedBlockId === block.id}
                 isDragging={draggedBlockId === block.id}
@@ -1301,7 +1401,8 @@ export function EditorPane({
                 onUploadImageFile={(imageId, file) => onUploadImageFile(block.id, imageId, file)}
                 onNotify={onNotify}
               />
-            ))}
+            ));
+            })()}
           </div>
         </div>
       </section>
