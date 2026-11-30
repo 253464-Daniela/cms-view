@@ -745,6 +745,41 @@ export function PreviewPane({
                   );
                 }
 
+                if (block.type === 'contact') {
+                  return (
+                    <section
+                      key={block.id}
+                      style={{
+                        margin: '22px 0',
+                        padding: '20px',
+                        borderRadius: '12px',
+                        border: '1px solid var(--border)',
+                        background: 'var(--bg-subtle)',
+                      }}
+                    >
+                      <h2 style={{ margin: '0 0 6px' }}>{block.title || 'Contáctanos'}</h2>
+                      {block.text && (
+                        <p style={{ margin: '0 0 12px', color: 'var(--text-secondary)', fontSize: '0.92rem' }}>
+                          {block.text}
+                        </p>
+                      )}
+                      {block.cite && (
+                        <div style={{ marginBottom: '12px', fontSize: '0.88rem', color: 'var(--accent)', fontWeight: 600 }}>
+                          {block.cite}
+                        </div>
+                      )}
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                        <input className="form-input" disabled placeholder="Tu nombre" />
+                        <input className="form-input" disabled placeholder="Tu correo electrónico" />
+                        <textarea className="form-input" disabled style={{ height: '64px', padding: '8px 12px' }} placeholder="Mensaje..." />
+                        <span className="btn btn-primary" style={{ alignSelf: 'flex-start' }}>
+                          {block.ctaLabel || 'Enviar mensaje'}
+                        </span>
+                      </div>
+                    </section>
+                  );
+                }
+
                 if (block.type === 'code') {
                   const lines = (block.code || '').split('\n');
                   const hlSet = editorDocumentService.parseHighlightLines(block.highlightLines);

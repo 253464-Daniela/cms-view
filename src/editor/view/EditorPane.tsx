@@ -847,6 +847,49 @@ function EditorBlockCard({
             + Agregar elemento
           </button>
         </div>
+      ) : block.type === 'contact' ? (
+        <div className="block-body" style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          <input
+            type="text"
+            className="form-input"
+            placeholder="Título de contacto (ej. Contáctanos)"
+            value={block.title || ''}
+            onChange={(e) => onUpdateBlock((b) => ({ ...b, title: e.target.value }))}
+          />
+          <textarea
+            ref={taRef}
+            className="block-textarea"
+            placeholder="Descripción breve o horario de atención..."
+            value={block.text || ''}
+            onChange={(e) => {
+              autoResizeEl(e.target);
+              onUpdateBlock((b) => ({ ...b, text: e.target.value }));
+            }}
+          />
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+            <input
+              type="email"
+              className="form-input"
+              placeholder="Correo destino (ej. hola@tudominio.com)"
+              value={block.cite || ''}
+              onChange={(e) => onUpdateBlock((b) => ({ ...b, cite: e.target.value }))}
+            />
+            <input
+              type="text"
+              className="form-input"
+              placeholder="Texto del botón (ej. Enviar mensaje)"
+              value={block.ctaLabel || ''}
+              onChange={(e) => onUpdateBlock((b) => ({ ...b, ctaLabel: e.target.value }))}
+            />
+          </div>
+          <input
+            type="url"
+            className="form-input"
+            placeholder="Endpoint opcional (Formspree / webhook) o dejar vacío para usar correo"
+            value={block.ctaUrl || ''}
+            onChange={(e) => onUpdateBlock((b) => ({ ...b, ctaUrl: e.target.value }))}
+          />
+        </div>
       ) : (
         <div className="block-body">
           {(block.type === 'paragraph' || block.type === 'list') && (
@@ -1196,6 +1239,13 @@ export function EditorPane({
                   onClick={() => onAddBlock('faq')}
                 >
                   <span>FAQ</span>
+                </button>
+                <button
+                  type="button"
+                  className="tool-btn highlight"
+                  onClick={() => onAddBlock('contact')}
+                >
+                  <span>Contacto</span>
                 </button>
               </div>
             )}

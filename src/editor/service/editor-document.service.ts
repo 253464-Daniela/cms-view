@@ -59,6 +59,7 @@ export const BLOCK_LABELS: Record<BlockType, string> = {
   stats: 'Estadísticas',
   cta: 'Banner CTA',
   faq: 'Preguntas Frecuentes (FAQ)',
+  contact: 'Contacto',
 };
 
 export function createSamplePost(): PostDocument {
@@ -293,6 +294,16 @@ export const editorDocumentService = {
             { title: '¿Tiene costo inicial?', description: 'No, puedes comenzar en el plan gratuito.' },
             { title: '¿Puedo usar mi dominio?', description: 'Sí, es compatible con dominios personalizados.' },
           ],
+        };
+      case 'contact':
+        return {
+          id,
+          type: 'contact',
+          title: 'Contáctanos',
+          text: '¿Tienes dudas o quieres una demo? Escríbenos y te respondemos pronto.',
+          cite: 'hola@tudominio.com',
+          ctaLabel: 'Enviar mensaje',
+          ctaUrl: '',
         };
       case 'divider':
         return { id, type: 'divider' };

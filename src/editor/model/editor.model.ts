@@ -20,7 +20,8 @@ export type BlockType =
   | 'features'
   | 'stats'
   | 'cta'
-  | 'faq';
+  | 'faq'
+  | 'contact';
 
 export interface LandingBlockItem {
   title: string;
