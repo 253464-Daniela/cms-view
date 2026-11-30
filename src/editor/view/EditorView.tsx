@@ -213,6 +213,7 @@ export function EditorView({
         <div className="panes">
           <EditorPane
             doc={vm.doc}
+            siteType={vm.sites.find((s) => s.id === vm.activeSiteId)?.site_type || 'blog'}
             focusedBlockId={vm.focusedBlockId}
             draggedBlockId={vm.draggedBlockId}
             dropHint={vm.dropHint}

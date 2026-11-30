@@ -610,6 +610,141 @@ export function PreviewPane({
                   return <hr key={block.id} />;
                 }
 
+                if (block.type === 'hero') {
+                  return (
+                    <section
+                      key={block.id}
+                      style={{
+                        padding: '28px 22px',
+                        borderRadius: '12px',
+                        border: '1px solid var(--border)',
+                        background: 'var(--bg-subtle)',
+                        margin: '18px 0',
+                        textAlign: 'center',
+                      }}
+                    >
+                      <h2 style={{ margin: '0 0 8px', fontSize: '1.6rem' }}>{block.title || 'Hero'}</h2>
+                      {block.text && (
+                        <p style={{ margin: '0 auto 16px', maxWidth: '560px', color: 'var(--text-secondary)' }}>
+                          {block.text}
+                        </p>
+                      )}
+                      <div style={{ display: 'flex', justifyContent: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                        {block.ctaLabel && (
+                          <span className="btn btn-primary">{block.ctaLabel}</span>
+                        )}
+                        {block.secondaryLabel && (
+                          <span className="btn btn-secondary">{block.secondaryLabel}</span>
+                        )}
+                      </div>
+                    </section>
+                  );
+                }
+
+                if (block.type === 'features') {
+                  return (
+                    <section key={block.id} style={{ margin: '22px 0' }}>
+                      {block.title && <h2 style={{ marginBottom: '12px' }}>{block.title}</h2>}
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px' }}>
+                        {(block.landingItems || []).map((item, idx) => (
+                          <div
+                            key={idx}
+                            style={{
+                              padding: '14px',
+                              borderRadius: '10px',
+                              border: '1px solid var(--border)',
+                              background: 'var(--bg-subtle)',
+                            }}
+                          >
+                            {item.badge && <div style={{ fontSize: '1.25rem', marginBottom: '6px' }}>{item.badge}</div>}
+                            <strong style={{ display: 'block', marginBottom: '4px' }}>{item.title}</strong>
+                            <span style={{ fontSize: '0.88rem', color: 'var(--text-secondary)' }}>{item.description}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </section>
+                  );
+                }
+
+                if (block.type === 'stats') {
+                  return (
+                    <section key={block.id} style={{ margin: '22px 0' }}>
+                      {block.title && <h2 style={{ marginBottom: '12px' }}>{block.title}</h2>}
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '12px' }}>
+                        {(block.landingItems || []).map((item, idx) => (
+                          <div
+                            key={idx}
+                            style={{
+                              padding: '14px',
+                              borderRadius: '10px',
+                              border: '1px solid var(--border)',
+                              textAlign: 'center',
+                              background: 'var(--bg-subtle)',
+                            }}
+                          >
+                            <div style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--accent)' }}>{item.title}</div>
+                            <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>{item.description}</div>
+                          </div>
+                        ))}
+                      </div>
+                    </section>
+                  );
+                }
+
+                if (block.type === 'cta') {
+                  return (
+                    <section
+                      key={block.id}
+                      style={{
+                        padding: '22px',
+                        borderRadius: '12px',
+                        background: 'var(--accent)',
+                        color: '#ffffff',
+                        margin: '20px 0',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '14px',
+                        flexWrap: 'wrap',
+                      }}
+                    >
+                      <div>
+                        <strong style={{ display: 'block', fontSize: '1.15rem' }}>{block.title || 'Call to Action'}</strong>
+                        {block.text && <span style={{ opacity: 0.9, fontSize: '0.9rem' }}>{block.text}</span>}
+                      </div>
+                      {block.ctaLabel && (
+                        <span style={{ background: '#ffffff', color: 'var(--accent)', padding: '8px 16px', borderRadius: '8px', fontWeight: 700, fontSize: '0.88rem' }}>
+                          {block.ctaLabel}
+                        </span>
+                      )}
+                    </section>
+                  );
+                }
+
+                if (block.type === 'faq') {
+                  return (
+                    <section key={block.id} style={{ margin: '22px 0' }}>
+                      {block.title && <h2 style={{ marginBottom: '12px' }}>{block.title}</h2>}
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                        {(block.landingItems || []).map((item, idx) => (
+                          <div
+                            key={idx}
+                            style={{
+                              padding: '12px 14px',
+                              borderRadius: '8px',
+                              border: '1px solid var(--border)',
+                              background: 'var(--bg-subtle)',
+                            }}
+                          >
+                            <strong style={{ display: 'block', marginBottom: '4px' }}>{item.title}</strong>
+                            <span style={{ fontSize: '0.9rem', color: 'var(--text-secondary)' }}>{item.description}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </section>
+                  );
+                }
+
                 if (block.type === 'code') {
                   const lines = (block.code || '').split('\n');
                   const hlSet = editorDocumentService.parseHighlightLines(block.highlightLines);
