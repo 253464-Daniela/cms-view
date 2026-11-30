@@ -19,6 +19,7 @@ import {
 
 interface PreviewPaneProps {
   doc: PostDocument;
+  canEdit?: boolean;
   siteType?: string;
   stats: DocumentStats;
   headings: EditorBlock[];
@@ -81,6 +82,7 @@ function normalizeCssDimension(val: string, fallback: string): string {
 
 export function PreviewPane({
   doc,
+  canEdit = true,
   siteType = 'blog',
   stats,
   headings,
@@ -168,7 +170,7 @@ export function PreviewPane({
             <IconEye size={13} />
             Vista Previa
           </span>
-          {onPreviewSourceModeChange && (
+          {canEdit && onPreviewSourceModeChange && (
             <div className="segmented">
               <button
                 type="button"

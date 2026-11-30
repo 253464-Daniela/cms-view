@@ -43,7 +43,9 @@ export function useEditorViewModel(
   const [revisions, setRevisions] = useState<DocumentRevisionRecord[]>([]);
   const [docMetrics, setDocMetrics] = useState<DocumentMetricsResponse | null>(null);
   const [loadingDocs, setLoadingDocs] = useState<boolean>(true);
-  const [previewSourceMode, setPreviewSourceMode] = useState<'live' | 'ssg'>('live');
+  const [previewSourceMode, setPreviewSourceMode] = useState<'live' | 'ssg'>(
+    canEdit ? 'live' : 'ssg',
+  );
   const [realPreviewHtml, setRealPreviewHtml] = useState<string>('');
   const [realPreviewLoading, setRealPreviewLoading] = useState<boolean>(false);
   const [realPreviewMeta, setRealPreviewMeta] = useState<{
@@ -52,8 +54,8 @@ export function useEditorViewModel(
   } | null>(null);
 
   const [doc, setDoc] = useState<PostDocument>(() => editorDocumentService.createEmptyPost(routeSiteId));
-  const [viewMode, setViewMode] = useState<EditorViewMode>('split');
-  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(false);
+  const [viewMode, setViewMode] = useState<EditorViewMode>(canEdit ? 'split' : 'preview');
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(!canEdit);
   const [sidebarTab, setSidebarTab] = useState<SidebarTab>('publish');
   const [saveLabel, setSaveLabel] = useState<string>(
     canEdit ? '● Listo (cms-core-api)' : '● Solo lectura',
@@ -301,32 +303,46 @@ export function useEditorViewModel(
   const refreshRealPreview = useCallback(
     async (regenerate = true) => {
       if (!activeSiteId) return;
+      const shouldRegenerate = canEdit && regenerate;
       setRealPreviewLoading(true);
       setPreviewSourceMode('ssg');
       try {
         let targetDocId = doc.id;
-        if (!targetDocId || regenerate) {
+        if (canEdit && (!targetDocId || shouldRegenerate)) {
           const saved = await persistRemote(doc, 'Sync antes de preview');
           targetDocId = saved?.id ?? targetDocId;
         }
         if (!targetDocId) {
-          onNotify('Guarda el documento primero para generar el preview real.');
+          onNotify(
+            canEdit
+              ? 'Guarda el documento primero para generar el preview real.'
+              : 'No hay un documento publicado o guardado para previsualizar.',
+          );
           return;
         }
-        const preview = await editorDocumentService.fetchRealPreview(targetDocId, regenerate);
+        const preview = await editorDocumentService.fetchRealPreview(
+          targetDocId,
+          shouldRegenerate,
+        );
         setRealPreviewHtml(preview.html);
         setRealPreviewMeta({
           ssgPageId: preview.ssgPageId,
           artifactSha256: preview.artifactSha256,
         });
       } catch (err) {
-        onNotify(err instanceof ApiError ? err.detail : 'Error generando preview real SSG');
+        onNotify(err instanceof ApiError ? err.detail : 'Error cargando preview real SSG');
       } finally {
         setRealPreviewLoading(false);
       }
     },
-    [activeSiteId, doc, persistRemote, onNotify],
+    [activeSiteId, canEdit, doc, persistRemote, onNotify],
   );
+
+  useEffect(() => {
+    if (!canEdit && activeSiteId && doc.id && !realPreviewHtml && !realPreviewLoading) {
+      void refreshRealPreview(false);
+    }
+  }, [canEdit, activeSiteId, doc.id, realPreviewHtml, realPreviewLoading, refreshRealPreview]);
 
   const cycleStatus = useCallback(() => {
     if (!canEdit) return;
