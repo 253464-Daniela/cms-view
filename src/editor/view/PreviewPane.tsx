@@ -294,7 +294,7 @@ export function PreviewPane({
                     width: '100%',
                     height: '100%',
                     flex: 1,
-                    minHeight: 'calc(100vh - 170px)',
+                    minHeight: 0,
                     border: '1px solid var(--border-subtle)',
                     borderRadius: '8px',
                     background: '#ffffff',
