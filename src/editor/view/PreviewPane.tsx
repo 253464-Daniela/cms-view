@@ -19,6 +19,7 @@ import {
 
 interface PreviewPaneProps {
   doc: PostDocument;
+  siteType?: string;
   stats: DocumentStats;
   headings: EditorBlock[];
   viewMode: EditorViewMode;
@@ -80,6 +81,7 @@ function normalizeCssDimension(val: string, fallback: string): string {
 
 export function PreviewPane({
   doc,
+  siteType = 'blog',
   stats,
   headings,
   viewMode,
@@ -297,13 +299,15 @@ export function PreviewPane({
                 <img className="preview-cover" src={doc.coverImage} alt="Portada" />
               )}
 
-              <div className="preview-meta-top">
-                <span className="preview-category">{doc.category}</span>
-                <span>·</span>
-                <span>{doc.date || ''}</span>
-                <span>·</span>
-                <span>{stats.readTime} min de lectura</span>
-              </div>
+              {siteType !== 'landing' && (
+                <div className="preview-meta-top">
+                  <span className="preview-category">{doc.category}</span>
+                  <span>·</span>
+                  <span>{doc.date || ''}</span>
+                  <span>·</span>
+                  <span>{stats.readTime} min de lectura</span>
+                </div>
+              )}
 
               <h1
                 className="preview-title"
@@ -333,24 +337,26 @@ export function PreviewPane({
                 {doc.excerpt || 'Haz clic aquí para escribir un resumen...'}
               </p>
 
-              <div className="preview-author-row">
-                <div className="author-badge">
-                  <div className="author-avatar">{initials}</div>
-                  <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
-                    {doc.author || 'Autor'}
+              {siteType !== 'landing' && (
+                <div className="preview-author-row">
+                  <div className="author-badge">
+                    <div className="author-avatar">{initials}</div>
+                    <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
+                      {doc.author || 'Autor'}
+                    </div>
+                  </div>
+                  <div className="preview-tags">
+                    {(doc.tags || []).map((t) => (
+                      <span key={t} className="preview-tag">
+                        #{t}
+                      </span>
+                    ))}
                   </div>
                 </div>
-                <div className="preview-tags">
-                  {(doc.tags || []).map((t) => (
-                    <span key={t} className="preview-tag">
-                      #{t}
-                    </span>
-                  ))}
-                </div>
-              </div>
+              )}
             </header>
 
-            {doc.showToc && headings.length > 0 && (
+            {siteType !== 'landing' && doc.showToc && headings.length > 0 && (
               <nav className="preview-toc">
                 <div className="preview-toc-title">Contenido del artículo</div>
                 <ul>

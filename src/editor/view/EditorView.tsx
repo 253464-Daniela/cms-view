@@ -241,6 +241,7 @@ export function EditorView({
 
           <PreviewPane
             doc={vm.doc}
+            siteType={vm.sites.find((s) => s.id === vm.activeSiteId)?.site_type || 'blog'}
             stats={vm.stats}
             headings={vm.headings}
             viewMode={vm.viewMode}
