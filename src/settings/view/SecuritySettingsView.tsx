@@ -99,6 +99,7 @@ export function SecuritySettingsView({ onNotify }: SecuritySettingsViewProps) {
                     <td>{user.email}</td>
                     <td>
                       <select
+                        className="table-select"
                         aria-label={`Rol de ${user.email}`}
                         value={user.role}
                         onChange={(e) =>
