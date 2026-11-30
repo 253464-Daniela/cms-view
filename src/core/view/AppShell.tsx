@@ -76,18 +76,20 @@ export function AppShell({
             )}
           </NavLink>
 
-          <NavLink
-            to="/templates"
-            className={({ isActive }) => `app-nav-item ${isActive ? 'active' : ''}`}
-          >
-            <IconLayers size={17} />
-            {!navCollapsed && (
-              <span className="app-nav-item-text">
-                <strong>Plantillas</strong>
-                <small>Estetica 3 capas</small>
-              </span>
-            )}
-          </NavLink>
+          {canEdit && (
+            <NavLink
+              to="/templates"
+              className={({ isActive }) => `app-nav-item ${isActive ? 'active' : ''}`}
+            >
+              <IconLayers size={17} />
+              {!navCollapsed && (
+                <span className="app-nav-item-text">
+                  <strong>Plantillas</strong>
+                  <small>Estetica 3 capas</small>
+                </span>
+              )}
+            </NavLink>
+          )}
 
           <NavLink
             to="/editor"
@@ -96,8 +98,8 @@ export function AppShell({
             <IconFileEdit size={17} />
             {!navCollapsed && (
               <span className="app-nav-item-text">
-                <strong>Editor CMS</strong>
-                <small>Documentos & SSG</small>
+                <strong>{canEdit ? 'Editor CMS' : 'Vista Previa'}</strong>
+                <small>{canEdit ? 'Documentos & SSG' : 'Preview real SSG'}</small>
               </span>
             )}
           </NavLink>
