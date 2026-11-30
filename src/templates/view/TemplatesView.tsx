@@ -8,7 +8,7 @@ import {
   IconThemeContrast,
 } from '@shared/view/SvgIcons';
 import type { ScenarioKey } from '@templates/model/templates.model';
-import { BLOG_PROFILES, SCENARIO_DEFINITIONS } from '@templates/service/templates.service';
+import { SCENARIO_DEFINITIONS } from '@templates/service/templates.service';
 import { useTemplatesViewModel } from '@templates/viewmodel/useTemplatesViewModel';
 import { TemplateAdminView } from '@templates/view/TemplateAdminView';
 import { StyleLevelSidebar } from '@templates/view/StyleLevelSidebar';
@@ -75,7 +75,7 @@ export function TemplatesView({
                   data-tooltip="Selecciona el blog objetivo para previsualizar o asignar la plantilla"
                   onChange={(e) => vm.selectBlogAndScenario(e.target.value, vm.selectedScenarioKey)}
                 >
-                  {BLOG_PROFILES.map((b) => (
+                  {vm.blogProfiles.map((b) => (
                     <option key={b.id} value={b.id}>
                       Blog: {b.name}
                     </option>
@@ -171,6 +171,7 @@ export function TemplatesView({
         >
           <StyleLevelSidebar
             template={activeTemplate}
+            blogProfiles={vm.blogProfiles}
             activeLayer={vm.activeLayer}
             selectedArticleType={vm.selectedArticleType}
             selectedBlockType={vm.selectedBlockType}
@@ -185,6 +186,7 @@ export function TemplatesView({
 
           <HierarchyLayerEditor
             template={activeTemplate}
+            blogProfiles={vm.blogProfiles}
             activeLayer={vm.activeLayer}
             selectedArticleType={vm.selectedArticleType}
             selectedBlockType={vm.selectedBlockType}
@@ -224,6 +226,7 @@ export function TemplatesView({
       ) : (
         <TemplateAdminView
           templates={vm.filteredTemplates}
+          blogProfiles={vm.blogProfiles}
           selectedTemplateId={vm.selectedTemplateId}
           statusFilter={vm.statusFilter}
           activeCount={vm.activeCount}
@@ -246,6 +249,7 @@ export function TemplatesView({
       <CreateTemplateModal
         isOpen={vm.isCreateModalOpen}
         existingTemplates={vm.templates}
+        blogProfiles={vm.blogProfiles}
         defaultBlogId={vm.selectedBlogId}
         onClose={() => vm.setIsCreateModalOpen(false)}
         onCreate={vm.createTemplate}

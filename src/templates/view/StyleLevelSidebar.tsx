@@ -18,6 +18,7 @@ import {
 import type {
   AestheticTemplate,
   ArticleTypeKey,
+  BlogProfile,
   CanvasBlockType,
   HierarchyLayer,
   ResolvedArticleAesthetic,
@@ -32,6 +33,7 @@ import {
 
 interface StyleLevelSidebarProps {
   template: AestheticTemplate;
+  blogProfiles?: BlogProfile[];
   activeLayer: HierarchyLayer;
   selectedArticleType: ArticleTypeKey;
   selectedBlockType: CanvasBlockType;
@@ -85,6 +87,7 @@ function renderCanvasBlockIcon(type: CanvasBlockType, codeBadge: string): ReactN
 
 export function StyleLevelSidebar({
   template,
+  blogProfiles = BLOG_PROFILES,
   activeLayer,
   selectedArticleType,
   selectedBlockType,
@@ -97,7 +100,7 @@ export function StyleLevelSidebar({
   onSelectBlockType,
 }: StyleLevelSidebarProps) {
   const presetLabel = BLOG_AESTHETIC_PRESETS[template.blogLayer.preset].label;
-  const targetBlog = BLOG_PROFILES.find((b) => b.id === template.targetBlogId);
+  const targetBlog = blogProfiles.find((b) => b.id === template.targetBlogId);
   const totalBlockOverrides = Object.values(resolvedBlocksMap).reduce(
     (sum, item) => sum + item.blockOverrideCount,
     0,

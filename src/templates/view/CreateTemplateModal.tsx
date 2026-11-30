@@ -3,6 +3,7 @@ import { IconClose } from '@shared/view/SvgIcons';
 import type {
   AestheticTemplate,
   BlogAestheticPreset,
+  BlogProfile,
   CreateTemplateInput,
   ScenarioKey,
 } from '@templates/model/templates.model';
@@ -15,6 +16,7 @@ import {
 interface CreateTemplateModalProps {
   isOpen: boolean;
   existingTemplates: AestheticTemplate[];
+  blogProfiles?: BlogProfile[];
   defaultBlogId: string;
   onClose: () => void;
   onCreate: (input: CreateTemplateInput) => void;
@@ -23,6 +25,7 @@ interface CreateTemplateModalProps {
 export function CreateTemplateModal({
   isOpen,
   existingTemplates,
+  blogProfiles = BLOG_PROFILES,
   defaultBlogId,
   onClose,
   onCreate,
@@ -115,7 +118,7 @@ export function CreateTemplateModal({
                 onChange={(e) => setTargetBlogId(e.target.value)}
               >
                 <option value="all">Multi-blog (Global)</option>
-                {BLOG_PROFILES.map((b) => (
+                {blogProfiles.map((b) => (
                   <option key={b.id} value={b.id}>
                     {b.name} ({b.domain})
                   </option>

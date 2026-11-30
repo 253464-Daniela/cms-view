@@ -10,6 +10,7 @@ import type {
   ArticleTypeKey,
   BlogAestheticLayer,
   BlogAestheticPreset,
+  BlogProfile,
   CalloutSurfaceStyle,
   CanvasBlockAestheticLayer,
   CanvasBlockType,
@@ -39,6 +40,7 @@ import {
 
 interface HierarchyLayerEditorProps {
   template: AestheticTemplate;
+  blogProfiles?: BlogProfile[];
   activeLayer: HierarchyLayer;
   selectedArticleType: ArticleTypeKey;
   selectedBlockType: CanvasBlockType;
@@ -99,6 +101,7 @@ function OriginPill({
 
 export function HierarchyLayerEditor({
   template,
+  blogProfiles = BLOG_PROFILES,
   activeLayer,
   selectedArticleType,
   selectedBlockType,
@@ -214,7 +217,7 @@ export function HierarchyLayerEditor({
                     onChange={(e) => onUpdateMeta({ targetBlogId: e.target.value })}
                   >
                     <option value="all">Multi-blog (Cualquier sitio)</option>
-                    {BLOG_PROFILES.map((b) => (
+                    {blogProfiles.map((b) => (
                       <option key={b.id} value={b.id}>
                         {b.name} ({b.domain})
                       </option>

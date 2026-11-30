@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { sharedUtilsService } from '@shared/service/shared-utils.service';
+import { SitesService } from '@sites/service/sites.service';
 import type {
   AestheticTemplate,
   ArticleTypeAestheticLayer,
   ArticleTypeKey,
   BlogAestheticLayer,
   BlogAestheticPreset,
+  BlogProfile,
   BlogScenarioAssignment,
   CanvasBlockAestheticLayer,
   CanvasBlockType,
@@ -30,6 +32,7 @@ import {
 
 export function useTemplatesViewModel(onNotify: (text: string) => void, canEdit = true) {
   const [templates, setTemplates] = useState<AestheticTemplate[]>([]);
+  const [blogProfiles, setBlogProfiles] = useState<BlogProfile[]>(BLOG_PROFILES);
   const [assignments, setAssignments] = useState<BlogScenarioAssignment[]>(() =>
     createInitialAssignments(),
   );
@@ -58,12 +61,27 @@ export function useTemplatesViewModel(onNotify: (text: string) => void, canEdit 
   useEffect(() => {
     let active = true;
     setLoading(true);
-    templatesService
-      .fetchTemplatesRemote()
-      .then((remote) => {
+    Promise.all([
+      templatesService.fetchTemplatesRemote(),
+      SitesService.listSites().catch(() => []),
+    ])
+      .then(([remote, sites]) => {
         if (!active) return;
         setTemplates(remote);
         setSelectedTemplateId((prev) => prev || remote[0]?.id || '');
+        if (sites.length > 0) {
+          const siteProfiles: BlogProfile[] = sites.map((site) => ({
+            id: site.id,
+            name: site.name,
+            domain: site.slug,
+            color: '#2563eb',
+            tagline: `${site.site_type} · ${site.deploy_provider}`,
+          }));
+          setBlogProfiles([...siteProfiles, ...BLOG_PROFILES]);
+          setSelectedBlogId((prev) =>
+            siteProfiles.some((s) => s.id === prev) ? prev : siteProfiles[0].id,
+          );
+        }
       })
       .catch(() => {
         if (active) {
@@ -111,8 +129,8 @@ export function useTemplatesViewModel(onNotify: (text: string) => void, canEdit 
   }, [templates, statusFilter, blogFilterId, searchQuery]);
 
   const activeBlogProfile = useMemo(
-    () => BLOG_PROFILES.find((b) => b.id === selectedBlogId) || BLOG_PROFILES[0],
-    [selectedBlogId],
+    () => blogProfiles.find((b) => b.id === selectedBlogId) || blogProfiles[0],
+    [blogProfiles, selectedBlogId],
   );
 
   const activeScenarioDef = useMemo(
@@ -614,6 +632,7 @@ export function useTemplatesViewModel(onNotify: (text: string) => void, canEdit 
   return {
     loading,
     templates,
+    blogProfiles,
     filteredTemplates,
     assignments,
     screenMode,
