@@ -270,7 +270,7 @@ export function InspectorSidebar({
 
         {sidebarTab === 'typography' && (
           <div className="sidebar-panel">
-            {templates.length > 0 && onApplyTemplate && (
+            {onApplyTemplate && (
               <div className="form-group">
                 <label className="form-label" htmlFor="editor-template-select">
                   Plantilla del sitio
@@ -278,6 +278,7 @@ export function InspectorSidebar({
                 <select
                   id="editor-template-select"
                   className="control"
+                  disabled={templates.filter((t) => !t.archived).length === 0}
                   value={
                     templates.find((t) => !t.archived && t.targetBlogId === activeSiteId)?.id || ''
                   }
@@ -285,7 +286,11 @@ export function InspectorSidebar({
                     if (e.target.value) onApplyTemplate(e.target.value);
                   }}
                 >
-                  <option value="">Selecciona una plantilla...</option>
+                  <option value="">
+                    {templates.filter((t) => !t.archived).length === 0
+                      ? 'Sin plantillas creadas en /templates'
+                      : 'Selecciona una plantilla...'}
+                  </option>
                   {templates
                     .filter((t) => !t.archived)
                     .map((tpl) => (
