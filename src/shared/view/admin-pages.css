@@ -71,6 +71,13 @@
   gap: 16px;
 }
 
+.filter-bar-grid {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) minmax(180px, 1fr) auto;
+  gap: 14px;
+  align-items: end;
+}
+
 .field-group {
   display: flex;
   flex-direction: column;
@@ -401,8 +408,17 @@
 
 @media (max-width: 720px) {
   .cards-grid,
-  .form-grid {
+  .form-grid,
+  .filter-bar-grid {
     grid-template-columns: 1fr;
+  }
+
+  .filter-bar-grid .form-actions {
+    justify-content: stretch;
+  }
+
+  .filter-bar-grid .form-actions .btn-primary {
+    width: 100%;
   }
 }
 
