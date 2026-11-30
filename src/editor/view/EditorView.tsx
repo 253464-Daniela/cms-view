@@ -270,6 +270,7 @@ export function EditorView({
 
         <InspectorSidebar
           doc={vm.doc}
+          canEdit={vm.canEdit}
           stats={vm.stats}
           headings={vm.headings}
           sidebarTab={vm.sidebarTab}

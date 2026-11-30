@@ -15,6 +15,7 @@ import { IconClose } from '@shared/view/SvgIcons';
 
 interface InspectorSidebarProps {
   doc: PostDocument;
+  canEdit?: boolean;
   stats: DocumentStats;
   headings: EditorBlock[];
   sidebarTab: SidebarTab;
@@ -39,6 +40,7 @@ interface InspectorSidebarProps {
 
 export function InspectorSidebar({
   doc,
+  canEdit = true,
   stats,
   headings,
   sidebarTab,
@@ -275,10 +277,21 @@ export function InspectorSidebar({
                 <label className="form-label" htmlFor="editor-template-select">
                   Plantilla del sitio
                 </label>
+                {!canEdit && (
+                  <div
+                    className="inline-alert warning"
+                    role="alert"
+                    style={{ marginBottom: 8, fontSize: '0.82rem', padding: '8px 10px' }}
+                  >
+                    Rol <strong>viewer</strong> (solo lectura): necesitas rol{' '}
+                    <strong>editor</strong> o <strong>admin</strong> para cambiar o asignar la
+                    plantilla del sitio.
+                  </div>
+                )}
                 <select
                   id="editor-template-select"
                   className="control"
-                  disabled={templates.filter((t) => !t.archived).length === 0}
+                  disabled={!canEdit || templates.filter((t) => !t.archived).length === 0}
                   value={
                     templates.find((t) => !t.archived && t.targetBlogId === activeSiteId)?.id || ''
                   }

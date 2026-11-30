@@ -688,6 +688,12 @@ export function useEditorViewModel(
 
   const applyTemplateToSite = useCallback(
     async (templateId: string) => {
+      if (!canEdit) {
+        onNotify(
+          'Modo solo lectura (rol viewer): necesitas rol editor o admin para cambiar o asignar la plantilla del sitio.',
+        );
+        return;
+      }
       const tpl = templates.find((t) => t.id === templateId);
       if (!tpl) return;
       const layer = tpl.blogLayer;

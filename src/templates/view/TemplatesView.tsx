@@ -161,6 +161,18 @@ export function TemplatesView({
         </div>
       </header>
 
+      {!canEdit && (
+        <div
+          className="inline-alert warning"
+          role="alert"
+          style={{ margin: '12px 24px 0' }}
+        >
+          Modo solo lectura (rol <strong>viewer</strong>): puedes explorar las plantillas, pero
+          necesitas rol <strong>editor</strong> o <strong>admin</strong> para crear, editar o
+          asignar una plantilla a un sitio.
+        </div>
+      )}
+
       {canRenderEditor &&
       activeTemplate &&
       vm.resolvedArticleAesthetic &&
