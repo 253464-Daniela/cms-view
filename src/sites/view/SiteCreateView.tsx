@@ -94,6 +94,13 @@ export function SiteCreateView({ onNotify }: SiteCreateViewProps) {
             onChange={(e) => vm.setGithubRepoFullName(e.target.value)}
             placeholder="mi-org/mi-sitio-astro"
           />
+          <small className="muted-text" style={{ fontSize: '0.76rem' }}>
+            {vm.githubOwner ? (
+              <>Autocompletado desde <strong>Deploy &amp; GitHub</strong> ({vm.githubOwner})</>
+            ) : (
+              <>Puedes configurar el owner por defecto en <Link to="/integrations/deploy">Deploy &amp; GitHub</Link></>
+            )}
+          </small>
         </div>
 
         <div className="field-group">

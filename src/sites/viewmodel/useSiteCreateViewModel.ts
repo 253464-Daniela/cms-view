@@ -1,6 +1,7 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ApiError } from '@core/service/api-client.service';
+import { IntegrationsService } from '@integrations/service/integrations.service';
 import type { DeployProvider, SiteType } from '@sites/model/sites.model';
 import { SitesService } from '@sites/service/sites.service';
 
@@ -22,9 +23,12 @@ export function useSiteCreateViewModel(onNotify: (msg: string) => void) {
   const [siteType, setSiteType] = useState<SiteType>('blog');
   const [templateRepo, setTemplateRepo] = useState('astro-blog');
   const [deployProvider, setDeployProvider] = useState<DeployProvider>('github_pages');
+  const [githubOwner, setGithubOwner] = useState('');
   const [githubRepoFullName, setGithubRepoFullName] = useState('');
+  const [githubRepoTouched, setGithubRepoTouched] = useState(false);
   const [githubBranch, setGithubBranch] = useState('main');
   const [liveUrl, setLiveUrl] = useState('');
+  const [liveUrlTouched, setLiveUrlTouched] = useState(false);
   const [metricsSiteSlug, setMetricsSiteSlug] = useState('');
   const [seoTitle, setSeoTitle] = useState('');
   const [seoDesc, setSeoDesc] = useState('');
@@ -32,12 +36,43 @@ export function useSiteCreateViewModel(onNotify: (msg: string) => void) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  useEffect(() => {
+    let active = true;
+    IntegrationsService.listIntegrations('github')
+      .then((items) => {
+        if (!active) return;
+        const withOwner = items.find(
+          (item) => item.metadata && typeof item.metadata.owner === 'string' && item.metadata.owner.trim(),
+        );
+        const owner = withOwner?.metadata?.owner ? String(withOwner.metadata.owner).trim() : '';
+        if (owner) {
+          setGithubOwner(owner);
+        }
+      })
+      .catch(() => {
+        // Non-admin users or unconfigured integrations skip silently
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const syncDerivedFromSlug = (nextSlug: string) => {
+    if (!githubRepoTouched && githubOwner) {
+      setGithubRepoFullName(nextSlug ? `${githubOwner}/${nextSlug}` : '');
+    }
+    if (!liveUrlTouched && githubOwner) {
+      setLiveUrl(nextSlug ? `https://${githubOwner.toLowerCase()}.github.io/${nextSlug}` : '');
+    }
+  };
+
   const handleNameChange = (value: string) => {
     setName(value);
     if (!slugTouched) {
       const nextSlug = slugifySiteName(value);
       setSlug(nextSlug);
       setMetricsSiteSlug(nextSlug);
+      syncDerivedFromSlug(nextSlug);
     }
   };
 
@@ -48,6 +83,17 @@ export function useSiteCreateViewModel(onNotify: (msg: string) => void) {
     if (!metricsSiteSlug) {
       setMetricsSiteSlug(cleaned);
     }
+    syncDerivedFromSlug(cleaned);
+  };
+
+  const handleGithubRepoChange = (value: string) => {
+    setGithubRepoTouched(true);
+    setGithubRepoFullName(value);
+  };
+
+  const handleLiveUrlChange = (value: string) => {
+    setLiveUrlTouched(true);
+    setLiveUrl(value);
   };
 
   const handleSiteTypeChange = (nextType: SiteType) => {
@@ -95,6 +141,7 @@ export function useSiteCreateViewModel(onNotify: (msg: string) => void) {
     siteType,
     templateRepo,
     deployProvider,
+    githubOwner,
     githubRepoFullName,
     githubBranch,
     liveUrl,
@@ -108,9 +155,9 @@ export function useSiteCreateViewModel(onNotify: (msg: string) => void) {
     handleSiteTypeChange,
     setTemplateRepo,
     setDeployProvider,
-    setGithubRepoFullName,
+    setGithubRepoFullName: handleGithubRepoChange,
     setGithubBranch,
-    setLiveUrl,
+    setLiveUrl: handleLiveUrlChange,
     setMetricsSiteSlug,
     setSeoTitle,
     setSeoDesc,

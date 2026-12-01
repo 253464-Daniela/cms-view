@@ -29,6 +29,7 @@ import {
 
 interface EditorPaneProps {
   doc: PostDocument;
+  siteType?: string;
   focusedBlockId: string | null;
   draggedBlockId: string | null;
   dropHint: { blockId: string; position: 'above' | 'below' } | null;
@@ -200,8 +201,57 @@ function startCornerResize(
   document.addEventListener('mouseup', onUp);
 }
 
+interface SectionAnchorOption {
+  href: string;
+  label: string;
+}
+
+const FEATURE_ICON_OPTIONS = [
+  { value: '', label: 'Sin icono' },
+  { value: '⚡', label: '⚡ Rayo' },
+  { value: '🚀', label: '🚀 Cohete' },
+  { value: '🔒', label: '🔒 Seguridad' },
+  { value: '📈', label: '📈 Métricas' },
+  { value: '✨', label: '✨ Destacado' },
+  { value: '🎯', label: '🎯 Objetivo' },
+  { value: '💡', label: '💡 Idea' },
+  { value: '🛠️', label: '🛠️ Herramientas' },
+  { value: '🌐', label: '🌐 Web' },
+  { value: '💬', label: '💬 Soporte' },
+  { value: '✅', label: '✅ Check' },
+];
+
+function buildSectionAnchors(blocks: EditorBlock[]): SectionAnchorOption[] {
+  const out: SectionAnchorOption[] = [];
+  const seen = new Set<string>();
+  const add = (href: string, label: string) => {
+    if (!seen.has(href)) {
+      seen.add(href);
+      out.push({ href, label });
+    }
+  };
+  for (const b of blocks) {
+    if ((b.type === 'h2' || b.type === 'h3') && (b.text || '').trim()) {
+      const slug = (b.text || '')
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/(^-|-$)/g, '');
+      add(`#${slug || b.id}`, `Título: ${b.text}`);
+    } else if (b.type === 'hero') add('#hero', `Hero: ${b.title || 'Principal'}`);
+    else if (b.type === 'features') add('#features', `Features: ${b.title || 'Características'}`);
+    else if (b.type === 'stats') add('#estadisticas', `Estadísticas: ${b.title || 'Métricas'}`);
+    else if (b.type === 'cta') add('#cta', `Banner CTA: ${b.title || 'Acción'}`);
+    else if (b.type === 'faq') add('#faq', `FAQ: ${b.title || 'Preguntas'}`);
+    else if (b.type === 'contact') add('#contacto', `Contacto: ${b.title || 'Contacto'}`);
+  }
+  return out;
+}
+
 interface BlockCardProps {
   block: EditorBlock;
+  availableSections?: SectionAnchorOption[];
   index: number;
   isFocused: boolean;
   isDragging: boolean;
@@ -229,6 +279,7 @@ interface BlockCardProps {
 
 function EditorBlockCard({
   block,
+  availableSections = [],
   isFocused,
   isDragging,
   dropPosition,
@@ -682,6 +733,260 @@ function EditorBlockCard({
         <div className="block-body">
           <hr style={{ border: 'none', borderTop: '1px solid var(--border)', margin: '4px 0' }} />
         </div>
+      ) : block.type === 'hero' || block.type === 'cta' ? (
+        <div className="block-body" style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          <input
+            type="text"
+            className="form-input"
+            placeholder={block.type === 'hero' ? 'Título principal del Hero...' : 'Título del Call To Action...'}
+            value={block.title || ''}
+            onChange={(e) => onUpdateBlock((b) => ({ ...b, title: e.target.value }))}
+          />
+          <textarea
+            ref={taRef}
+            className="block-textarea"
+            placeholder="Subtítulo o descripción..."
+            value={block.text || ''}
+            onChange={(e) => {
+              autoResizeEl(e.target);
+              onUpdateBlock((b) => ({ ...b, text: e.target.value }));
+            }}
+          />
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+            <input
+              type="text"
+              className="form-input"
+              placeholder="Texto botón principal"
+              value={block.ctaLabel || ''}
+              onChange={(e) => onUpdateBlock((b) => ({ ...b, ctaLabel: e.target.value }))}
+            />
+            <div style={{ display: 'flex', gap: '6px' }}>
+              <select
+                aria-label="Sección destino botón principal"
+                className="form-input"
+                value={availableSections.some((s) => s.href === block.ctaUrl) ? block.ctaUrl : '__custom__'}
+                onChange={(e) => {
+                  if (e.target.value !== '__custom__') {
+                    onUpdateBlock((b) => ({ ...b, ctaUrl: e.target.value }));
+                  }
+                }}
+              >
+                <option value="__custom__">URL personalizada...</option>
+                {availableSections.map((sec) => (
+                  <option key={sec.href} value={sec.href}>
+                    {sec.label}
+                  </option>
+                ))}
+              </select>
+              <input
+                type="text"
+                className="form-input"
+                placeholder="#contacto o https://..."
+                value={block.ctaUrl || ''}
+                onChange={(e) => onUpdateBlock((b) => ({ ...b, ctaUrl: e.target.value }))}
+              />
+            </div>
+          </div>
+          {block.type === 'hero' && (
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+              <input
+                type="text"
+                className="form-input"
+                placeholder="Botón secundario (opcional)"
+                value={block.secondaryLabel || ''}
+                onChange={(e) => onUpdateBlock((b) => ({ ...b, secondaryLabel: e.target.value }))}
+              />
+              <div style={{ display: 'flex', gap: '6px' }}>
+                <select
+                  aria-label="Sección destino botón secundario"
+                  className="form-input"
+                  value={availableSections.some((s) => s.href === block.secondaryUrl) ? block.secondaryUrl : '__custom__'}
+                  onChange={(e) => {
+                    if (e.target.value !== '__custom__') {
+                      onUpdateBlock((b) => ({ ...b, secondaryUrl: e.target.value }));
+                    }
+                  }}
+                >
+                  <option value="__custom__">URL personalizada...</option>
+                  {availableSections.map((sec) => (
+                    <option key={sec.href} value={sec.href}>
+                      {sec.label}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  type="text"
+                  className="form-input"
+                  placeholder="#features o https://..."
+                  value={block.secondaryUrl || ''}
+                  onChange={(e) => onUpdateBlock((b) => ({ ...b, secondaryUrl: e.target.value }))}
+                />
+              </div>
+            </div>
+          )}
+        </div>
+      ) : block.type === 'features' || block.type === 'stats' || block.type === 'faq' ? (
+        <div className="block-body" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          <input
+            type="text"
+            className="form-input"
+            placeholder="Título de la sección..."
+            value={block.title || ''}
+            onChange={(e) => onUpdateBlock((b) => ({ ...b, title: e.target.value }))}
+          />
+          {(block.landingItems || []).map((item, idx) => (
+            <div
+              key={idx}
+              style={{
+                display: 'grid',
+                gridTemplateColumns: block.type === 'features' ? '130px 1fr 1.4fr auto' : '1fr 1.4fr auto',
+                gap: '6px',
+                alignItems: 'center',
+              }}
+            >
+              {block.type === 'features' && (
+                <select
+                  aria-label="Icono de tarjeta"
+                  className="form-input"
+                  value={
+                    FEATURE_ICON_OPTIONS.some((opt) => opt.value === (item.badge || ''))
+                      ? item.badge || ''
+                      : ''
+                  }
+                  onChange={(e) =>
+                    onUpdateBlock((b) => ({
+                      ...b,
+                      landingItems: (b.landingItems || []).map((it, i) =>
+                        i === idx ? { ...it, badge: e.target.value } : it,
+                      ),
+                    }))
+                  }
+                >
+                  {FEATURE_ICON_OPTIONS.map((opt) => (
+                    <option key={opt.label} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <input
+                type="text"
+                className="form-input"
+                placeholder={
+                  block.type === 'stats'
+                    ? 'Valor (ej. 99.9%)'
+                    : block.type === 'faq'
+                      ? 'Pregunta...'
+                      : 'Título...'
+                }
+                value={item.title}
+                onChange={(e) =>
+                  onUpdateBlock((b) => ({
+                    ...b,
+                    landingItems: (b.landingItems || []).map((it, i) =>
+                      i === idx ? { ...it, title: e.target.value } : it,
+                    ),
+                  }))
+                }
+              />
+              <input
+                type="text"
+                className="form-input"
+                placeholder={
+                  block.type === 'stats'
+                    ? 'Etiqueta...'
+                    : block.type === 'faq'
+                      ? 'Respuesta...'
+                      : 'Descripción...'
+                }
+                value={item.description}
+                onChange={(e) =>
+                  onUpdateBlock((b) => ({
+                    ...b,
+                    landingItems: (b.landingItems || []).map((it, i) =>
+                      i === idx ? { ...it, description: e.target.value } : it,
+                    ),
+                  }))
+                }
+              />
+              <button
+                type="button"
+                className="btn btn-sm btn-danger-ghost"
+                onClick={() =>
+                  onUpdateBlock((b) => ({
+                    ...b,
+                    landingItems: (b.landingItems || []).filter((_, i) => i !== idx),
+                  }))
+                }
+              >
+                ×
+              </button>
+            </div>
+          ))}
+          <button
+            type="button"
+            className="btn btn-sm"
+            style={{ alignSelf: 'flex-start' }}
+            onClick={() =>
+              onUpdateBlock((b) => ({
+                ...b,
+                landingItems: [
+                  ...(b.landingItems || []),
+                  {
+                    badge: block.type === 'features' ? '✨' : undefined,
+                    title: '',
+                    description: '',
+                  },
+                ],
+              }))
+            }
+          >
+            + Agregar elemento
+          </button>
+        </div>
+      ) : block.type === 'contact' ? (
+        <div className="block-body" style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          <input
+            type="text"
+            className="form-input"
+            placeholder="Título de contacto (ej. Contáctanos)"
+            value={block.title || ''}
+            onChange={(e) => onUpdateBlock((b) => ({ ...b, title: e.target.value }))}
+          />
+          <textarea
+            ref={taRef}
+            className="block-textarea"
+            placeholder="Descripción breve o horario de atención..."
+            value={block.text || ''}
+            onChange={(e) => {
+              autoResizeEl(e.target);
+              onUpdateBlock((b) => ({ ...b, text: e.target.value }));
+            }}
+          />
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+            <input
+              type="email"
+              className="form-input"
+              placeholder="Correo destino (ej. hola@tudominio.com)"
+              value={block.cite || ''}
+              onChange={(e) => onUpdateBlock((b) => ({ ...b, cite: e.target.value }))}
+            />
+            <input
+              type="text"
+              className="form-input"
+              placeholder="Texto del botón (ej. Enviar mensaje)"
+              value={block.ctaLabel || ''}
+              onChange={(e) => onUpdateBlock((b) => ({ ...b, ctaLabel: e.target.value }))}
+            />
+          </div>
+          <input
+            type="url"
+            className="form-input"
+            placeholder="Endpoint opcional (Formspree / webhook) o dejar vacío para usar correo"
+            value={block.ctaUrl || ''}
+            onChange={(e) => onUpdateBlock((b) => ({ ...b, ctaUrl: e.target.value }))}
+          />
+        </div>
       ) : (
         <div className="block-body">
           {(block.type === 'paragraph' || block.type === 'list') && (
@@ -730,6 +1035,7 @@ function EditorBlockCard({
 
 export function EditorPane({
   doc,
+  siteType = 'blog',
   focusedBlockId,
   draggedBlockId,
   dropHint,
@@ -993,13 +1299,63 @@ export function EditorPane({
                 <IconMinus size={13} />
               </button>
             </div>
+            {siteType === 'landing' && (
+              <div className="toolbar-group" style={{ borderTop: '1px dashed var(--border)', paddingTop: '6px', marginTop: '4px', width: '100%' }}>
+                <span className="toolbar-label" style={{ color: 'var(--accent)' }}>Landing:</span>
+                <button
+                  type="button"
+                  className="tool-btn highlight"
+                  onClick={() => onAddBlock('hero')}
+                >
+                  <span>Hero CTA</span>
+                </button>
+                <button
+                  type="button"
+                  className="tool-btn highlight"
+                  onClick={() => onAddBlock('features')}
+                >
+                  <span>Features</span>
+                </button>
+                <button
+                  type="button"
+                  className="tool-btn highlight"
+                  onClick={() => onAddBlock('stats')}
+                >
+                  <span>Estadísticas</span>
+                </button>
+                <button
+                  type="button"
+                  className="tool-btn highlight"
+                  onClick={() => onAddBlock('cta')}
+                >
+                  <span>Banner CTA</span>
+                </button>
+                <button
+                  type="button"
+                  className="tool-btn highlight"
+                  onClick={() => onAddBlock('faq')}
+                >
+                  <span>FAQ</span>
+                </button>
+                <button
+                  type="button"
+                  className="tool-btn highlight"
+                  onClick={() => onAddBlock('contact')}
+                >
+                  <span>Contacto</span>
+                </button>
+              </div>
+            )}
           </div>
 
           <div className="blocks-list">
-            {doc.blocks.map((block, index) => (
+            {(() => {
+              const availableSections = buildSectionAnchors(doc.blocks);
+              return doc.blocks.map((block, index) => (
               <EditorBlockCard
                 key={block.id}
                 block={block}
+                availableSections={availableSections}
                 index={index}
                 isFocused={focusedBlockId === block.id}
                 isDragging={draggedBlockId === block.id}
@@ -1045,7 +1401,8 @@ export function EditorPane({
                 onUploadImageFile={(imageId, file) => onUploadImageFile(block.id, imageId, file)}
                 onNotify={onNotify}
               />
-            ))}
+            ));
+            })()}
           </div>
         </div>
       </section>

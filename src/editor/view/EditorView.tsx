@@ -92,26 +92,28 @@ export function EditorView({
           )}
         </div>
 
-        <div>
-          <div className="segmented">
-            <button
-              type="button"
-              className={vm.viewMode === 'split' ? 'active' : ''}
-              data-tooltip="Muestra la vista de diseño a la izquierda y la vista previa en vivo a la derecha"
-              onClick={() => vm.setViewMode('split')}
-            >
-              Dividida
-            </button>
-            <button
-              type="button"
-              className={vm.viewMode === 'preview' ? 'active' : ''}
-              data-tooltip="Muestra únicamente la vista previa con selector de ancho y alto de pantalla"
-              onClick={() => vm.setViewMode('preview')}
-            >
-              Vista Previa
-            </button>
+        {vm.canEdit && (
+          <div>
+            <div className="segmented">
+              <button
+                type="button"
+                className={vm.viewMode === 'split' ? 'active' : ''}
+                data-tooltip="Muestra la vista de diseño a la izquierda y la vista previa en vivo a la derecha"
+                onClick={() => vm.setViewMode('split')}
+              >
+                Dividida
+              </button>
+              <button
+                type="button"
+                className={vm.viewMode === 'preview' ? 'active' : ''}
+                data-tooltip="Muestra únicamente la vista previa con selector de ancho y alto de pantalla"
+                onClick={() => vm.setViewMode('preview')}
+              >
+                Vista Previa
+              </button>
+            </div>
           </div>
-        </div>
+        )}
 
         <div className="topbar-right">
           <span className="stats-chip">
@@ -133,16 +135,16 @@ export function EditorView({
           >
             Exportar
           </button>
-          <button
-            type="button"
-            className="btn"
-            data-tooltip="Muestra u oculta el panel lateral derecho de configuración"
-            onClick={() => vm.setSidebarCollapsed((prev) => !prev)}
-          >
-            {vm.sidebarCollapsed ? 'Mostrar panel' : 'Ocultar panel'}
-          </button>
           {vm.canEdit && (
             <>
+              <button
+                type="button"
+                className="btn"
+                data-tooltip="Muestra u oculta el panel lateral derecho de configuración"
+                onClick={() => vm.setSidebarCollapsed((prev) => !prev)}
+              >
+                {vm.sidebarCollapsed ? 'Mostrar panel' : 'Ocultar panel'}
+              </button>
               <button
                 type="button"
                 className="btn"
@@ -162,19 +164,20 @@ export function EditorView({
           <button
             type="button"
             className="btn"
-            onClick={() => void vm.refreshRealPreview(true)}
+            onClick={() => void vm.refreshRealPreview(vm.canEdit)}
           >
-            Preview SSG
+            {vm.canEdit ? 'Preview SSG' : 'Recargar Preview'}
           </button>
-          <button
-            type="button"
-            className="btn btn-primary"
-            disabled={!vm.canEdit}
-            data-tooltip={vm.canEdit ? 'Guarda y dispara publicacion en cms-core-api' : 'Rol viewer en solo lectura'}
-            onClick={() => void vm.publishPost()}
-          >
-            Publicar
-          </button>
+          {vm.canEdit && (
+            <button
+              type="button"
+              className="btn btn-primary"
+              data-tooltip="Guarda y dispara publicacion en cms-core-api"
+              onClick={() => void vm.publishPost()}
+            >
+              Publicar
+            </button>
+          )}
         </div>
       </header>
 
@@ -207,42 +210,47 @@ export function EditorView({
       </div>
 
       <main
-        className={`workspace ${vm.sidebarCollapsed ? 'sidebar-collapsed' : ''}`}
-        data-view={vm.viewMode}
+        className={`workspace ${!vm.canEdit || vm.sidebarCollapsed ? 'sidebar-collapsed' : ''}`}
+        data-view={vm.canEdit ? vm.viewMode : 'preview'}
       >
         <div className="panes">
-          <EditorPane
-            doc={vm.doc}
-            focusedBlockId={vm.focusedBlockId}
-            draggedBlockId={vm.draggedBlockId}
-            dropHint={vm.dropHint}
-            onFocusHandled={() => vm.setFocusedBlockId(null)}
-            onUpdateDoc={vm.updateDoc}
-            onSetCoverUrl={vm.setCoverImageUrl}
-            onUploadCoverFile={vm.uploadCoverFile}
-            onClearCoverImage={vm.clearCoverImage}
-            onDeleteCoverSection={vm.deleteCoverSection}
-            onRestoreCoverSection={vm.restoreCoverSection}
-            onAddBlock={vm.addBlock}
-            onUpdateBlock={vm.updateBlock}
-            onMoveBlock={vm.moveBlock}
-            onDuplicateBlock={vm.duplicateBlock}
-            onDeleteBlock={vm.deleteBlock}
-            onSetDraggedBlockId={vm.setDraggedBlockId}
-            onSetDropHint={vm.setDropHint}
-            onReorderByDrop={vm.reorderBlockByDrop}
-            onAddImageSlot={vm.addImageSlot}
-            onUpdateImageSlot={vm.updateImageSlot}
-            onRemoveImageSlot={vm.removeImageSlot}
-            onUploadImageFile={handleUploadImageSlotFile}
-            onNotify={onNotify}
-          />
+          {vm.canEdit && (
+            <EditorPane
+              doc={vm.doc}
+              siteType={vm.sites.find((s) => s.id === vm.activeSiteId)?.site_type || 'blog'}
+              focusedBlockId={vm.focusedBlockId}
+              draggedBlockId={vm.draggedBlockId}
+              dropHint={vm.dropHint}
+              onFocusHandled={() => vm.setFocusedBlockId(null)}
+              onUpdateDoc={vm.updateDoc}
+              onSetCoverUrl={vm.setCoverImageUrl}
+              onUploadCoverFile={vm.uploadCoverFile}
+              onClearCoverImage={vm.clearCoverImage}
+              onDeleteCoverSection={vm.deleteCoverSection}
+              onRestoreCoverSection={vm.restoreCoverSection}
+              onAddBlock={vm.addBlock}
+              onUpdateBlock={vm.updateBlock}
+              onMoveBlock={vm.moveBlock}
+              onDuplicateBlock={vm.duplicateBlock}
+              onDeleteBlock={vm.deleteBlock}
+              onSetDraggedBlockId={vm.setDraggedBlockId}
+              onSetDropHint={vm.setDropHint}
+              onReorderByDrop={vm.reorderBlockByDrop}
+              onAddImageSlot={vm.addImageSlot}
+              onUpdateImageSlot={vm.updateImageSlot}
+              onRemoveImageSlot={vm.removeImageSlot}
+              onUploadImageFile={handleUploadImageSlotFile}
+              onNotify={onNotify}
+            />
+          )}
 
           <PreviewPane
             doc={vm.doc}
+            canEdit={vm.canEdit}
+            siteType={vm.sites.find((s) => s.id === vm.activeSiteId)?.site_type || 'blog'}
             stats={vm.stats}
             headings={vm.headings}
-            viewMode={vm.viewMode}
+            viewMode={vm.canEdit ? vm.viewMode : 'preview'}
             vpPreset={vm.vpPreset}
             vpWidth={vm.vpWidth}
             vpHeight={vm.vpHeight}
@@ -254,35 +262,47 @@ export function EditorView({
             onUpdateBlock={vm.updateBlock}
             onUpdateImageSlot={vm.updateImageSlot}
             onNotify={onNotify}
-            previewSourceMode={vm.previewSourceMode}
-            onPreviewSourceModeChange={vm.setPreviewSourceMode}
+            previewSourceMode={vm.canEdit ? vm.previewSourceMode : 'ssg'}
+            onPreviewSourceModeChange={(mode) => {
+              if (!vm.canEdit && mode === 'live') return;
+              vm.setPreviewSourceMode(mode);
+            }}
             realPreviewHtml={vm.realPreviewHtml}
             realPreviewLoading={vm.realPreviewLoading}
             realPreviewMeta={vm.realPreviewMeta}
-            onRefreshRealPreview={() => void vm.refreshRealPreview(true)}
+            onRefreshRealPreview={() => void vm.refreshRealPreview(vm.canEdit)}
+            activeTemplate={
+              vm.templates.find((t) => !t.archived && t.targetBlogId === vm.activeSiteId) || null
+            }
           />
         </div>
 
-        <InspectorSidebar
-          doc={vm.doc}
-          stats={vm.stats}
-          headings={vm.headings}
-          sidebarTab={vm.sidebarTab}
-          allProseFonts={vm.allProseFonts}
-          allCodeFonts={vm.allCodeFonts}
-          onTabChange={vm.setSidebarTab}
-          onCloseSidebar={() => vm.setSidebarCollapsed(true)}
-          onUpdateDoc={vm.updateDoc}
-          onAddTag={vm.addTag}
-          onRemoveTag={vm.removeTag}
-          onNewBlankPost={vm.createNewBlankPost}
-          onResetSamplePost={vm.resetSamplePost}
-          onUpdateTypography={vm.updateTypography}
-          onImportGoogleFont={vm.importGoogleFont}
-          onImportLocalFontFile={vm.importLocalFontFile}
-          onRemoveCustomFont={vm.removeCustomFont}
-          onJumpToBlock={(blockId) => vm.setFocusedBlockId(blockId)}
-        />
+        {vm.canEdit && (
+          <InspectorSidebar
+            doc={vm.doc}
+            canEdit={vm.canEdit}
+            stats={vm.stats}
+            headings={vm.headings}
+            sidebarTab={vm.sidebarTab}
+            allProseFonts={vm.allProseFonts}
+            allCodeFonts={vm.allCodeFonts}
+            templates={vm.templates}
+            activeSiteId={vm.activeSiteId}
+            onApplyTemplate={(templateId) => void vm.applyTemplateToSite(templateId)}
+            onTabChange={vm.setSidebarTab}
+            onCloseSidebar={() => vm.setSidebarCollapsed(true)}
+            onUpdateDoc={vm.updateDoc}
+            onAddTag={vm.addTag}
+            onRemoveTag={vm.removeTag}
+            onNewBlankPost={vm.createNewBlankPost}
+            onResetSamplePost={vm.resetSamplePost}
+            onUpdateTypography={vm.updateTypography}
+            onImportGoogleFont={vm.importGoogleFont}
+            onImportLocalFontFile={vm.importLocalFontFile}
+            onRemoveCustomFont={vm.removeCustomFont}
+            onJumpToBlock={(blockId) => vm.setFocusedBlockId(blockId)}
+          />
+        )}
       </main>
 
       <ExportModal

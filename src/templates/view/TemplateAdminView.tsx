@@ -12,6 +12,7 @@ import {
 } from '@shared/view/SvgIcons';
 import type {
   AestheticTemplate,
+  BlogProfile,
   TemplateStatusFilter,
 } from '@templates/model/templates.model';
 import {
@@ -23,6 +24,7 @@ import { TemplateCardPreview } from '@templates/view/TemplateCardPreview';
 
 interface TemplateAdminViewProps {
   templates: AestheticTemplate[];
+  blogProfiles?: BlogProfile[];
   selectedTemplateId: string;
   statusFilter: TemplateStatusFilter;
   activeCount: number;
@@ -43,6 +45,7 @@ interface TemplateAdminViewProps {
 
 export function TemplateAdminView({
   templates,
+  blogProfiles = BLOG_PROFILES,
   selectedTemplateId,
   statusFilter,
   activeCount,
@@ -139,7 +142,7 @@ export function TemplateAdminView({
             onChange={(e) => onBlogFilterChange(e.target.value)}
           >
             <option value="all">Todos los blogs</option>
-            {BLOG_PROFILES.map((blog) => (
+            {blogProfiles.map((blog) => (
               <option key={blog.id} value={blog.id}>
                 {blog.name} ({blog.domain})
               </option>
@@ -151,7 +154,7 @@ export function TemplateAdminView({
       {templates.length > 0 ? (
         <section className="tpl-admin-grid">
           {templates.map((tpl) => {
-            const blog = BLOG_PROFILES.find((b) => b.id === tpl.targetBlogId);
+            const blog = blogProfiles.find((b) => b.id === tpl.targetBlogId);
             const presetLabel = BLOG_AESTHETIC_PRESETS[tpl.blogLayer.preset].label;
             const artCount = Object.keys(tpl.articleTypeLayers).length;
             const blkCount = Object.keys(tpl.blockLayers).length;

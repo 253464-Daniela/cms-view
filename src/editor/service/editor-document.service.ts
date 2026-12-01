@@ -54,6 +54,12 @@ export const BLOCK_LABELS: Record<BlockType, string> = {
   quote: 'Cita',
   image: 'Imágenes',
   divider: 'Separador',
+  hero: 'Hero CTA',
+  features: 'Features (Tarjetas)',
+  stats: 'Estadísticas',
+  cta: 'Banner CTA',
+  faq: 'Preguntas Frecuentes (FAQ)',
+  contact: 'Contacto',
 };
 
 export function createSamplePost(): PostDocument {
@@ -237,6 +243,68 @@ export const editorDocumentService = {
         return { id, type: 'quote', text: '', cite: '' };
       case 'image':
         return { id, type: 'image', images: [this.createImageSlot()] };
+      case 'hero':
+        return {
+          id,
+          type: 'hero',
+          title: 'Impulsa tu producto en minutos',
+          text: 'Una propuesta de valor clara, directa y enfocada en conversión.',
+          ctaLabel: 'Comenzar ahora',
+          ctaUrl: '#contacto',
+          secondaryLabel: 'Ver demo',
+          secondaryUrl: '#features',
+        };
+      case 'features':
+        return {
+          id,
+          type: 'features',
+          title: 'Características principales',
+          landingItems: [
+            { badge: '⚡', title: 'Rápido por diseño', description: 'Sitios estáticos listos en segundos.' },
+            { badge: '🔒', title: 'Seguro', description: 'Sin servidores expuestos ni mantenimiento.' },
+            { badge: '📈', title: 'Medible', description: 'Analítica integrada desde el primer día.' },
+          ],
+        };
+      case 'stats':
+        return {
+          id,
+          type: 'stats',
+          title: 'Resultados que importan',
+          landingItems: [
+            { title: '99.9%', description: 'Disponibilidad' },
+            { title: '< 50ms', description: 'Tiempo de respuesta' },
+            { title: '100/100', description: 'Puntuación SEO' },
+          ],
+        };
+      case 'cta':
+        return {
+          id,
+          type: 'cta',
+          title: '¿Listo para dar el siguiente paso?',
+          text: 'Crea tu primer proyecto gratis y publícalo hoy mismo.',
+          ctaLabel: 'Empezar gratis',
+          ctaUrl: '#',
+        };
+      case 'faq':
+        return {
+          id,
+          type: 'faq',
+          title: 'Preguntas frecuentes',
+          landingItems: [
+            { title: '¿Tiene costo inicial?', description: 'No, puedes comenzar en el plan gratuito.' },
+            { title: '¿Puedo usar mi dominio?', description: 'Sí, es compatible con dominios personalizados.' },
+          ],
+        };
+      case 'contact':
+        return {
+          id,
+          type: 'contact',
+          title: 'Contáctanos',
+          text: '¿Tienes dudas o quieres una demo? Escríbenos y te respondemos pronto.',
+          cite: 'hola@tudominio.com',
+          ctaLabel: 'Enviar mensaje',
+          ctaUrl: '',
+        };
       case 'divider':
         return { id, type: 'divider' };
       default:

@@ -27,6 +27,7 @@ import type { DocumentMetricsResponse } from '@analytics/model/analytics.model';
 import { DeploymentsService } from '@deployments/service/deployments.service';
 import type { SiteRecord } from '@sites/model/sites.model';
 import { SitesService } from '@sites/service/sites.service';
+import type { AestheticTemplate } from '@templates/model/templates.model';
 import { templatesService } from '@templates/service/templates.service';
 import { sharedUtilsService } from '@shared/service/shared-utils.service';
 
@@ -36,12 +37,15 @@ export function useEditorViewModel(
   canEdit = true,
 ) {
   const [sites, setSites] = useState<SiteRecord[]>([]);
+  const [templates, setTemplates] = useState<AestheticTemplate[]>([]);
   const [activeSiteId, setActiveSiteId] = useState<string>(routeSiteId || '');
   const [documents, setDocuments] = useState<DocumentApiRecord[]>([]);
   const [revisions, setRevisions] = useState<DocumentRevisionRecord[]>([]);
   const [docMetrics, setDocMetrics] = useState<DocumentMetricsResponse | null>(null);
   const [loadingDocs, setLoadingDocs] = useState<boolean>(true);
-  const [previewSourceMode, setPreviewSourceMode] = useState<'live' | 'ssg'>('live');
+  const [previewSourceMode, setPreviewSourceMode] = useState<'live' | 'ssg'>(
+    canEdit ? 'live' : 'ssg',
+  );
   const [realPreviewHtml, setRealPreviewHtml] = useState<string>('');
   const [realPreviewLoading, setRealPreviewLoading] = useState<boolean>(false);
   const [realPreviewMeta, setRealPreviewMeta] = useState<{
@@ -50,8 +54,8 @@ export function useEditorViewModel(
   } | null>(null);
 
   const [doc, setDoc] = useState<PostDocument>(() => editorDocumentService.createEmptyPost(routeSiteId));
-  const [viewMode, setViewMode] = useState<EditorViewMode>('split');
-  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(false);
+  const [viewMode, setViewMode] = useState<EditorViewMode>(canEdit ? 'split' : 'preview');
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(!canEdit);
   const [sidebarTab, setSidebarTab] = useState<SidebarTab>('publish');
   const [saveLabel, setSaveLabel] = useState<string>(
     canEdit ? '● Listo (cms-core-api)' : '● Solo lectura',
@@ -91,10 +95,14 @@ export function useEditorViewModel(
 
   useEffect(() => {
     let active = true;
-    SitesService.listSites()
-      .then((rows) => {
+    Promise.all([
+      SitesService.listSites(),
+      templatesService.fetchTemplatesRemote().catch(() => []),
+    ])
+      .then(([rows, tplRows]) => {
         if (!active) return;
         setSites(rows);
+        setTemplates(tplRows);
         const resolvedSiteId = routeSiteId || rows[0]?.id || '';
         setActiveSiteId(resolvedSiteId);
       })
@@ -295,32 +303,46 @@ export function useEditorViewModel(
   const refreshRealPreview = useCallback(
     async (regenerate = true) => {
       if (!activeSiteId) return;
+      const shouldRegenerate = canEdit && regenerate;
       setRealPreviewLoading(true);
       setPreviewSourceMode('ssg');
       try {
         let targetDocId = doc.id;
-        if (!targetDocId || regenerate) {
+        if (canEdit && (!targetDocId || shouldRegenerate)) {
           const saved = await persistRemote(doc, 'Sync antes de preview');
           targetDocId = saved?.id ?? targetDocId;
         }
         if (!targetDocId) {
-          onNotify('Guarda el documento primero para generar el preview real.');
+          onNotify(
+            canEdit
+              ? 'Guarda el documento primero para generar el preview real.'
+              : 'No hay un documento publicado o guardado para previsualizar.',
+          );
           return;
         }
-        const preview = await editorDocumentService.fetchRealPreview(targetDocId, regenerate);
+        const preview = await editorDocumentService.fetchRealPreview(
+          targetDocId,
+          shouldRegenerate,
+        );
         setRealPreviewHtml(preview.html);
         setRealPreviewMeta({
           ssgPageId: preview.ssgPageId,
           artifactSha256: preview.artifactSha256,
         });
       } catch (err) {
-        onNotify(err instanceof ApiError ? err.detail : 'Error generando preview real SSG');
+        onNotify(err instanceof ApiError ? err.detail : 'Error cargando preview real SSG');
       } finally {
         setRealPreviewLoading(false);
       }
     },
-    [activeSiteId, doc, persistRemote, onNotify],
+    [activeSiteId, canEdit, doc, persistRemote, onNotify],
   );
+
+  useEffect(() => {
+    if (!canEdit && activeSiteId && doc.id && !realPreviewHtml && !realPreviewLoading) {
+      void refreshRealPreview(false);
+    }
+  }, [canEdit, activeSiteId, doc.id, realPreviewHtml, realPreviewLoading, refreshRealPreview]);
 
   const cycleStatus = useCallback(() => {
     if (!canEdit) return;
@@ -680,8 +702,57 @@ export function useEditorViewModel(
     sharedUtilsService.downloadFile(exportContent, `${slug}.${ext}`);
   }, [doc.slug, doc.title, exportContent, exportMode]);
 
+  const applyTemplateToSite = useCallback(
+    async (templateId: string) => {
+      if (!canEdit) {
+        onNotify(
+          'Modo solo lectura (rol viewer): necesitas rol editor o admin para cambiar o asignar la plantilla del sitio.',
+        );
+        return;
+      }
+      const tpl = templates.find((t) => t.id === templateId);
+      if (!tpl) return;
+      const layer = tpl.blogLayer;
+      updateTypography({
+        headingFont: layer.headingFont,
+        bodyFont: layer.bodyFont,
+        codeFont: layer.codeFont,
+        fontSize: layer.baseFontSize,
+        lineHeight: layer.lineHeight,
+      });
+      if (canEdit && activeSiteId) {
+        const previousAssigned = templates.filter(
+          (t) => t.id !== tpl.id && t.targetBlogId === activeSiteId,
+        );
+        const updatedTpl: AestheticTemplate = { ...tpl, targetBlogId: activeSiteId };
+        setTemplates((prev) =>
+          prev.map((t) => {
+            if (t.id === tpl.id) return updatedTpl;
+            if (t.targetBlogId === activeSiteId) return { ...t, targetBlogId: 'all' };
+            return t;
+          }),
+        );
+        try {
+          await Promise.all([
+            ...previousAssigned.map((oldTpl) =>
+              templatesService.saveTemplateRemote({ ...oldTpl, targetBlogId: 'all' }),
+            ),
+            templatesService.saveTemplateRemote(updatedTpl),
+          ]);
+          onNotify(`Plantilla "${tpl.name}" asignada al sitio y aplicada al editor.`);
+        } catch {
+          onNotify(`Tipografía de "${tpl.name}" aplicada al editor.`);
+        }
+      } else {
+        onNotify(`Tipografía de "${tpl.name}" aplicada al editor.`);
+      }
+    },
+    [templates, canEdit, activeSiteId, updateTypography, onNotify],
+  );
+
   return {
     sites,
+    templates,
     activeSiteId,
     setActiveSiteId,
     documents,
@@ -757,5 +828,6 @@ export function useEditorViewModel(
     importGoogleFont,
     importLocalFontFile,
     removeCustomFont,
+    applyTemplateToSite,
   };
 }

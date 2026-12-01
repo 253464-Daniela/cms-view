@@ -15,7 +15,19 @@ export type BlockType =
   | 'list'
   | 'quote'
   | 'image'
-  | 'divider';
+  | 'divider'
+  | 'hero'
+  | 'features'
+  | 'stats'
+  | 'cta'
+  | 'faq'
+  | 'contact';
+
+export interface LandingBlockItem {
+  title: string;
+  description: string;
+  badge?: string;
+}
 
 export type CalloutVariant = 'info' | 'tip' | 'warning' | 'danger';
 
@@ -77,6 +89,11 @@ export interface EditorBlock {
   title?: string;
   cite?: string;
   images?: ImageSlot[];
+  ctaLabel?: string;
+  ctaUrl?: string;
+  secondaryLabel?: string;
+  secondaryUrl?: string;
+  landingItems?: LandingBlockItem[];
 }
 
 export interface PostDocument {

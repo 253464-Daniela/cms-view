@@ -9,16 +9,21 @@ import type {
   SidebarTab,
   TypographySettings,
 } from '@editor/model/editor.model';
+import type { AestheticTemplate } from '@templates/model/templates.model';
 import { sharedUtilsService } from '@shared/service/shared-utils.service';
 import { IconClose } from '@shared/view/SvgIcons';
 
 interface InspectorSidebarProps {
   doc: PostDocument;
+  canEdit?: boolean;
   stats: DocumentStats;
   headings: EditorBlock[];
   sidebarTab: SidebarTab;
   allProseFonts: FontOption[];
   allCodeFonts: FontOption[];
+  templates?: AestheticTemplate[];
+  activeSiteId?: string;
+  onApplyTemplate?: (templateId: string) => void;
   onTabChange: (tab: SidebarTab) => void;
   onCloseSidebar: () => void;
   onUpdateDoc: (updater: (prev: PostDocument) => PostDocument) => void;
@@ -35,11 +40,15 @@ interface InspectorSidebarProps {
 
 export function InspectorSidebar({
   doc,
+  canEdit = true,
   stats,
   headings,
   sidebarTab,
   allProseFonts,
   allCodeFonts,
+  templates = [],
+  activeSiteId = '',
+  onApplyTemplate,
   onTabChange,
   onCloseSidebar,
   onUpdateDoc,
@@ -263,6 +272,49 @@ export function InspectorSidebar({
 
         {sidebarTab === 'typography' && (
           <div className="sidebar-panel">
+            {onApplyTemplate && (
+              <div className="form-group">
+                <label className="form-label" htmlFor="editor-template-select">
+                  Plantilla del sitio
+                </label>
+                {!canEdit && (
+                  <div
+                    className="inline-alert warning"
+                    role="alert"
+                    style={{ marginBottom: 8, fontSize: '0.82rem', padding: '8px 10px' }}
+                  >
+                    Rol <strong>viewer</strong> (solo lectura): necesitas rol{' '}
+                    <strong>editor</strong> o <strong>admin</strong> para cambiar o asignar la
+                    plantilla del sitio.
+                  </div>
+                )}
+                <select
+                  id="editor-template-select"
+                  className="control"
+                  disabled={!canEdit || templates.filter((t) => !t.archived).length === 0}
+                  value={
+                    templates.find((t) => !t.archived && t.targetBlogId === activeSiteId)?.id || ''
+                  }
+                  onChange={(e) => {
+                    if (e.target.value) onApplyTemplate(e.target.value);
+                  }}
+                >
+                  <option value="">
+                    {templates.filter((t) => !t.archived).length === 0
+                      ? 'Sin plantillas creadas en /templates'
+                      : 'Selecciona una plantilla...'}
+                  </option>
+                  {templates
+                    .filter((t) => !t.archived)
+                    .map((tpl) => (
+                      <option key={tpl.id} value={tpl.id}>
+                        {tpl.name}
+                      </option>
+                    ))}
+                </select>
+              </div>
+            )}
+
             <div className="form-group">
               <label className="form-label">Tipografía de Títulos</label>
               <select

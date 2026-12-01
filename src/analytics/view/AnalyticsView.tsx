@@ -34,7 +34,7 @@ export function AnalyticsView() {
         </div>
       </header>
 
-      <section className="panel-card form-grid">
+      <section className="panel-card filter-bar-grid">
         <div className="field-group">
           <label htmlFor="analytics-from">Desde</label>
           <input

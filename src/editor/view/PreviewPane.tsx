@@ -6,6 +6,7 @@ import type {
   ImageSlot,
   PostDocument,
 } from '@editor/model/editor.model';
+import type { AestheticTemplate } from '@templates/model/templates.model';
 import { editorDocumentService } from '@editor/service/editor-document.service';
 import { sharedUtilsService } from '@shared/service/shared-utils.service';
 import {
@@ -18,6 +19,8 @@ import {
 
 interface PreviewPaneProps {
   doc: PostDocument;
+  canEdit?: boolean;
+  siteType?: string;
   stats: DocumentStats;
   headings: EditorBlock[];
   viewMode: EditorViewMode;
@@ -42,6 +45,7 @@ interface PreviewPaneProps {
   realPreviewLoading?: boolean;
   realPreviewMeta?: { ssgPageId: string | null; artifactSha256: string | null } | null;
   onRefreshRealPreview?: () => void;
+  activeTemplate?: AestheticTemplate | null;
 }
 
 function startPreviewImageResize(
@@ -78,6 +82,8 @@ function normalizeCssDimension(val: string, fallback: string): string {
 
 export function PreviewPane({
   doc,
+  canEdit = true,
+  siteType = 'blog',
   stats,
   headings,
   viewMode,
@@ -98,6 +104,7 @@ export function PreviewPane({
   realPreviewLoading = false,
   realPreviewMeta = null,
   onRefreshRealPreview,
+  activeTemplate = null,
 }: PreviewPaneProps) {
   const [copiedBlockId, setCopiedBlockId] = useState<string | null>(null);
   const [activeEditKey, setActiveEditKey] = useState<string | null>(null);
@@ -109,13 +116,33 @@ export function PreviewPane({
     .slice(0, 2)
     .toUpperCase();
 
-  const frameStyle =
-    viewMode === 'preview'
+  const templateStyle: Record<string, string> = activeTemplate
+    ? {
+        '--bg-surface': activeTemplate.blogLayer.surfaceBg,
+        '--bg-app': activeTemplate.blogLayer.surfaceSubtle,
+        '--bg-subtle': activeTemplate.blogLayer.surfaceSubtle,
+        '--text-primary': activeTemplate.blogLayer.textPrimary,
+        '--text-secondary': activeTemplate.blogLayer.textSecondary,
+        '--accent': activeTemplate.blogLayer.accentColor,
+        '--border': activeTemplate.blogLayer.borderColor,
+        background: activeTemplate.blogLayer.surfaceBg,
+        color: activeTemplate.blogLayer.textPrimary,
+      }
+    : {};
+
+  const isSsgMode = previewSourceMode === 'ssg';
+  const frameStyle = {
+    ...templateStyle,
+    ...(viewMode === 'preview'
       ? {
           width: normalizeCssDimension(vpWidth, '760px'),
-          height: normalizeCssDimension(vpHeight, 'auto'),
+          height:
+            isSsgMode && (!vpHeight || vpHeight === 'auto')
+              ? '100%'
+              : normalizeCssDimension(vpHeight, 'auto'),
         }
-      : undefined;
+      : {}),
+  };
 
   const calloutIcons: Record<string, ReactNode> = {
     info: <IconInfo size={15} />,
@@ -143,7 +170,7 @@ export function PreviewPane({
             <IconEye size={13} />
             Vista Previa
           </span>
-          {onPreviewSourceModeChange && (
+          {canEdit && onPreviewSourceModeChange && (
             <div className="segmented">
               <button
                 type="button"
@@ -233,10 +260,23 @@ export function PreviewPane({
         </div>
       </div>
 
-      <section className="pane pane-preview">
-        <div className="preview-viewport-frame" style={frameStyle}>
+      <section className={`pane pane-preview${isSsgMode ? ' pane-preview-ssg' : ''}`}>
+        <div
+          className={`preview-viewport-frame${isSsgMode ? ' preview-viewport-frame--ssg' : ''}`}
+          style={frameStyle}
+        >
           {previewSourceMode === 'ssg' ? (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', width: '100%' }}>
+            <div
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '10px',
+                width: '100%',
+                height: '100%',
+                flex: 1,
+                minHeight: 0,
+              }}
+            >
               {realPreviewMeta && (
                 <div className="pane-subhint" style={{ padding: '6px 10px' }}>
                   SSG Page ID: <code>{realPreviewMeta.ssgPageId || '—'}</code> · SHA256:{' '}
@@ -254,7 +294,9 @@ export function PreviewPane({
                   srcDoc={realPreviewHtml}
                   style={{
                     width: '100%',
-                    minHeight: '640px',
+                    height: '100%',
+                    flex: 1,
+                    minHeight: 0,
                     border: '1px solid var(--border-subtle)',
                     borderRadius: '8px',
                     background: '#ffffff',
@@ -278,13 +320,15 @@ export function PreviewPane({
                 <img className="preview-cover" src={doc.coverImage} alt="Portada" />
               )}
 
-              <div className="preview-meta-top">
-                <span className="preview-category">{doc.category}</span>
-                <span>·</span>
-                <span>{doc.date || ''}</span>
-                <span>·</span>
-                <span>{stats.readTime} min de lectura</span>
-              </div>
+              {siteType !== 'landing' && (
+                <div className="preview-meta-top">
+                  <span className="preview-category">{doc.category}</span>
+                  <span>·</span>
+                  <span>{doc.date || ''}</span>
+                  <span>·</span>
+                  <span>{stats.readTime} min de lectura</span>
+                </div>
+              )}
 
               <h1
                 className="preview-title"
@@ -314,24 +358,26 @@ export function PreviewPane({
                 {doc.excerpt || 'Haz clic aquí para escribir un resumen...'}
               </p>
 
-              <div className="preview-author-row">
-                <div className="author-badge">
-                  <div className="author-avatar">{initials}</div>
-                  <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
-                    {doc.author || 'Autor'}
+              {siteType !== 'landing' && (
+                <div className="preview-author-row">
+                  <div className="author-badge">
+                    <div className="author-avatar">{initials}</div>
+                    <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
+                      {doc.author || 'Autor'}
+                    </div>
+                  </div>
+                  <div className="preview-tags">
+                    {(doc.tags || []).map((t) => (
+                      <span key={t} className="preview-tag">
+                        #{t}
+                      </span>
+                    ))}
                   </div>
                 </div>
-                <div className="preview-tags">
-                  {(doc.tags || []).map((t) => (
-                    <span key={t} className="preview-tag">
-                      #{t}
-                    </span>
-                  ))}
-                </div>
-              </div>
+              )}
             </header>
 
-            {doc.showToc && headings.length > 0 && (
+            {siteType !== 'landing' && doc.showToc && headings.length > 0 && (
               <nav className="preview-toc">
                 <div className="preview-toc-title">Contenido del artículo</div>
                 <ul>
@@ -589,6 +635,176 @@ export function PreviewPane({
 
                 if (block.type === 'divider') {
                   return <hr key={block.id} />;
+                }
+
+                if (block.type === 'hero') {
+                  return (
+                    <section
+                      key={block.id}
+                      style={{
+                        padding: '28px 22px',
+                        borderRadius: '12px',
+                        border: '1px solid var(--border)',
+                        background: 'var(--bg-subtle)',
+                        margin: '18px 0',
+                        textAlign: 'center',
+                      }}
+                    >
+                      <h2 style={{ margin: '0 0 8px', fontSize: '1.6rem' }}>{block.title || 'Hero'}</h2>
+                      {block.text && (
+                        <p style={{ margin: '0 auto 16px', maxWidth: '560px', color: 'var(--text-secondary)' }}>
+                          {block.text}
+                        </p>
+                      )}
+                      <div style={{ display: 'flex', justifyContent: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                        {block.ctaLabel && (
+                          <span className="btn btn-primary">{block.ctaLabel}</span>
+                        )}
+                        {block.secondaryLabel && (
+                          <span className="btn btn-secondary">{block.secondaryLabel}</span>
+                        )}
+                      </div>
+                    </section>
+                  );
+                }
+
+                if (block.type === 'features') {
+                  return (
+                    <section key={block.id} style={{ margin: '22px 0' }}>
+                      {block.title && <h2 style={{ marginBottom: '12px' }}>{block.title}</h2>}
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px' }}>
+                        {(block.landingItems || []).map((item, idx) => (
+                          <div
+                            key={idx}
+                            style={{
+                              padding: '14px',
+                              borderRadius: '10px',
+                              border: '1px solid var(--border)',
+                              background: 'var(--bg-subtle)',
+                            }}
+                          >
+                            {item.badge && <div style={{ fontSize: '1.25rem', marginBottom: '6px' }}>{item.badge}</div>}
+                            <strong style={{ display: 'block', marginBottom: '4px' }}>{item.title}</strong>
+                            <span style={{ fontSize: '0.88rem', color: 'var(--text-secondary)' }}>{item.description}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </section>
+                  );
+                }
+
+                if (block.type === 'stats') {
+                  return (
+                    <section key={block.id} style={{ margin: '22px 0' }}>
+                      {block.title && <h2 style={{ marginBottom: '12px' }}>{block.title}</h2>}
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '12px' }}>
+                        {(block.landingItems || []).map((item, idx) => (
+                          <div
+                            key={idx}
+                            style={{
+                              padding: '14px',
+                              borderRadius: '10px',
+                              border: '1px solid var(--border)',
+                              textAlign: 'center',
+                              background: 'var(--bg-subtle)',
+                            }}
+                          >
+                            <div style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--accent)' }}>{item.title}</div>
+                            <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>{item.description}</div>
+                          </div>
+                        ))}
+                      </div>
+                    </section>
+                  );
+                }
+
+                if (block.type === 'cta') {
+                  return (
+                    <section
+                      key={block.id}
+                      style={{
+                        padding: '22px',
+                        borderRadius: '12px',
+                        background: 'var(--accent)',
+                        color: '#ffffff',
+                        margin: '20px 0',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '14px',
+                        flexWrap: 'wrap',
+                      }}
+                    >
+                      <div>
+                        <strong style={{ display: 'block', fontSize: '1.15rem' }}>{block.title || 'Call to Action'}</strong>
+                        {block.text && <span style={{ opacity: 0.9, fontSize: '0.9rem' }}>{block.text}</span>}
+                      </div>
+                      {block.ctaLabel && (
+                        <span style={{ background: '#ffffff', color: 'var(--accent)', padding: '8px 16px', borderRadius: '8px', fontWeight: 700, fontSize: '0.88rem' }}>
+                          {block.ctaLabel}
+                        </span>
+                      )}
+                    </section>
+                  );
+                }
+
+                if (block.type === 'faq') {
+                  return (
+                    <section key={block.id} style={{ margin: '22px 0' }}>
+                      {block.title && <h2 style={{ marginBottom: '12px' }}>{block.title}</h2>}
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                        {(block.landingItems || []).map((item, idx) => (
+                          <div
+                            key={idx}
+                            style={{
+                              padding: '12px 14px',
+                              borderRadius: '8px',
+                              border: '1px solid var(--border)',
+                              background: 'var(--bg-subtle)',
+                            }}
+                          >
+                            <strong style={{ display: 'block', marginBottom: '4px' }}>{item.title}</strong>
+                            <span style={{ fontSize: '0.9rem', color: 'var(--text-secondary)' }}>{item.description}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </section>
+                  );
+                }
+
+                if (block.type === 'contact') {
+                  return (
+                    <section
+                      key={block.id}
+                      style={{
+                        margin: '22px 0',
+                        padding: '20px',
+                        borderRadius: '12px',
+                        border: '1px solid var(--border)',
+                        background: 'var(--bg-subtle)',
+                      }}
+                    >
+                      <h2 style={{ margin: '0 0 6px' }}>{block.title || 'Contáctanos'}</h2>
+                      {block.text && (
+                        <p style={{ margin: '0 0 12px', color: 'var(--text-secondary)', fontSize: '0.92rem' }}>
+                          {block.text}
+                        </p>
+                      )}
+                      {block.cite && (
+                        <div style={{ marginBottom: '12px', fontSize: '0.88rem', color: 'var(--accent)', fontWeight: 600 }}>
+                          {block.cite}
+                        </div>
+                      )}
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                        <input className="form-input" disabled placeholder="Tu nombre" />
+                        <input className="form-input" disabled placeholder="Tu correo electrónico" />
+                        <textarea className="form-input" disabled style={{ height: '64px', padding: '8px 12px' }} placeholder="Mensaje..." />
+                        <span className="btn btn-primary" style={{ alignSelf: 'flex-start' }}>
+                          {block.ctaLabel || 'Enviar mensaje'}
+                        </span>
+                      </div>
+                    </section>
+                  );
                 }
 
                 if (block.type === 'code') {

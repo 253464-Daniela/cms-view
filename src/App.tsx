@@ -90,11 +90,13 @@ export function AppRoutes() {
           <Route
             path="/templates"
             element={
-              <TemplatesView
-                onOpenEditor={() => navigate('/editor')}
-                onToggleTheme={core.toggleTheme}
-                onNotify={core.notify}
-              />
+              <ProtectedRoute allowedRoles={['admin', 'editor']}>
+                <TemplatesView
+                  onOpenEditor={() => navigate('/editor')}
+                  onToggleTheme={core.toggleTheme}
+                  onNotify={core.notify}
+                />
+              </ProtectedRoute>
             }
           />
           <Route
