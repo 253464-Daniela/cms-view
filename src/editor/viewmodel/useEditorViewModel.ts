@@ -39,6 +39,17 @@ export function useEditorViewModel(
   const [sites, setSites] = useState<SiteRecord[]>([]);
   const [templates, setTemplates] = useState<AestheticTemplate[]>([]);
   const [activeSiteId, setActiveSiteId] = useState<string>(routeSiteId || '');
+  const activeSite = useMemo(
+    () => sites.find((s) => s.id === activeSiteId),
+    [sites, activeSiteId],
+  );
+  const activeSiteType: 'landing' | 'blog' =
+    activeSite?.site_type === 'landing' ||
+    (activeSite?.template_repo || '').toLowerCase().includes('landing')
+      ? 'landing'
+      : 'blog';
+  const activeSiteTypeRef = useRef<'landing' | 'blog'>(activeSiteType);
+  activeSiteTypeRef.current = activeSiteType;
   const [documents, setDocuments] = useState<DocumentApiRecord[]>([]);
   const [revisions, setRevisions] = useState<DocumentRevisionRecord[]>([]);
   const [docMetrics, setDocMetrics] = useState<DocumentMetricsResponse | null>(null);
@@ -143,7 +154,11 @@ export function useEditorViewModel(
           setDoc(nextDoc);
           void loadDocumentDetails(docsList[0].id);
         } else {
-          const empty = editorDocumentService.createEmptyPost(activeSiteId);
+          const empty = editorDocumentService.createEmptyPost(
+            activeSiteId,
+            'Editor',
+            activeSiteTypeRef.current,
+          );
           const nextDoc = pendingTypo
             ? {
                 ...empty,
@@ -344,6 +359,18 @@ export function useEditorViewModel(
     }
   }, [canEdit, activeSiteId, doc.id, realPreviewHtml, realPreviewLoading, refreshRealPreview]);
 
+  useEffect(() => {
+    if (!loadingDocs && documents.length === 0 && !doc.id && activeSiteType === 'landing') {
+      const hasLandingBlock = doc.blocks.some((b) =>
+        ['hero', 'features', 'stats', 'cta', 'faq', 'contact'].includes(b.type),
+      );
+      if (!hasLandingBlock) {
+        skipNextAutoSaveRef.current = true;
+        setDoc(editorDocumentService.createEmptyPost(activeSiteId, doc.author || 'Editor', 'landing'));
+      }
+    }
+  }, [loadingDocs, documents.length, doc.id, doc.blocks, doc.author, activeSiteId, activeSiteType]);
+
   const cycleStatus = useCallback(() => {
     if (!canEdit) return;
     const order: PostStatus[] = ['draft', 'review', 'published'];
@@ -381,35 +408,51 @@ export function useEditorViewModel(
   const createNewBlankPost = useCallback(() => {
     if (!canEdit) return;
     const slugSuffix = Date.now().toString(36);
+    const isLanding = activeSiteType === 'landing';
     const blank: PostDocument = {
-      ...editorDocumentService.createEmptyPost(activeSiteId, doc.author || 'Editor'),
-      title: 'Nuevo articulo',
-      slug: `articulo-${slugSuffix}`,
+      ...editorDocumentService.createEmptyPost(
+        activeSiteId,
+        doc.author || 'Editor',
+        activeSiteType,
+      ),
+      title: isLanding ? 'Nueva página landing' : 'Nuevo artículo',
+      slug: isLanding ? `landing-${slugSuffix}` : `articulo-${slugSuffix}`,
     };
     skipNextAutoSaveRef.current = true;
     setDoc(blank);
     setRevisions([]);
     setDocMetrics(null);
     setRealPreviewHtml('');
-    void persistRemote(blank, 'Nuevo borrador');
-    onNotify('Nuevo borrador creado');
-  }, [canEdit, activeSiteId, doc.author, persistRemote, onNotify]);
+    void persistRemote(blank, isLanding ? 'Nueva página landing' : 'Nuevo borrador');
+    onNotify(isLanding ? 'Nueva página landing creada' : 'Nuevo borrador creado');
+  }, [canEdit, activeSiteId, activeSiteType, doc.author, persistRemote, onNotify]);
 
   const resetSamplePost = useCallback(() => {
     if (!canEdit) return;
+    const isLanding = activeSiteType === 'landing';
     const starter: PostDocument = {
-      ...editorDocumentService.createEmptyPost(activeSiteId, doc.author || 'Editor'),
-      title: 'Guia inicial del sitio',
-      slug: `guia-${Date.now().toString(36)}`,
-      blocks: [
-        editorDocumentService.createBlock('h2'),
-        editorDocumentService.createBlock('paragraph'),
-      ],
+      ...editorDocumentService.createEmptyPost(
+        activeSiteId,
+        doc.author || 'Editor',
+        activeSiteType,
+      ),
+      title: isLanding ? 'Landing principal' : 'Guia inicial del sitio',
+      slug: isLanding ? `landing-${Date.now().toString(36)}` : `guia-${Date.now().toString(36)}`,
+      blocks: isLanding
+        ? [
+            editorDocumentService.createBlock('hero'),
+            editorDocumentService.createBlock('features'),
+            editorDocumentService.createBlock('cta'),
+          ]
+        : [
+            editorDocumentService.createBlock('h2'),
+            editorDocumentService.createBlock('paragraph'),
+          ],
     };
     skipNextAutoSaveRef.current = true;
     setDoc(starter);
-    onNotify('Plantilla base cargada en el editor');
-  }, [canEdit, activeSiteId, doc.author, onNotify]);
+    onNotify(isLanding ? 'Plantilla base de landing cargada' : 'Plantilla base cargada en el editor');
+  }, [canEdit, activeSiteId, activeSiteType, doc.author, onNotify]);
 
   // Cover actions
   const setCoverImageUrl = useCallback(
@@ -754,6 +797,7 @@ export function useEditorViewModel(
     sites,
     templates,
     activeSiteId,
+    activeSiteType,
     setActiveSiteId,
     documents,
     revisions,

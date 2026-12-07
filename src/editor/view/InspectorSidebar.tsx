@@ -15,6 +15,7 @@ import { IconClose } from '@shared/view/SvgIcons';
 
 interface InspectorSidebarProps {
   doc: PostDocument;
+  siteType?: 'landing' | 'blog';
   canEdit?: boolean;
   stats: DocumentStats;
   headings: EditorBlock[];
@@ -40,6 +41,7 @@ interface InspectorSidebarProps {
 
 export function InspectorSidebar({
   doc,
+  siteType = 'blog',
   canEdit = true,
   stats,
   headings,
@@ -73,7 +75,7 @@ export function InspectorSidebar({
   return (
     <aside className="sidebar">
       <div className="sidebar-top-bar">
-        <span>Configuración del artículo</span>
+        <span>{siteType === 'landing' ? 'Configuración de la landing' : 'Configuración del artículo'}</span>
         <button
           type="button"
           className="icon-action"
@@ -252,7 +254,11 @@ export function InspectorSidebar({
                 type="button"
                 className="btn btn-sm"
                 style={{ flex: 1 }}
-                data-tooltip="Inicia un artículo vacío conservando tus tipografías"
+                data-tooltip={
+                  siteType === 'landing'
+                    ? 'Inicia una página de landing vacía conservando tus tipografías'
+                    : 'Inicia un artículo vacío conservando tus tipografías'
+                }
                 onClick={onNewBlankPost}
               >
                 Nuevo en blanco
@@ -261,7 +267,11 @@ export function InspectorSidebar({
                 type="button"
                 className="btn btn-sm"
                 style={{ flex: 1 }}
-                data-tooltip="Restaura el artículo de ejemplo original"
+                data-tooltip={
+                  siteType === 'landing'
+                    ? 'Restaura la estructura de ejemplo de landing'
+                    : 'Restaura el artículo de ejemplo original'
+                }
                 onClick={onResetSamplePost}
               >
                 Restaurar ejemplo
@@ -523,9 +533,11 @@ export function InspectorSidebar({
 
             <div className="seo-card">
               <div className="seo-card-label">Vista previa en Google</div>
-              <div className="google-url">blog.dev › posts › {currentSlug}</div>
+              <div className="google-url">
+                {siteType === 'landing' ? 'landing.dev' : 'blog.dev › posts'} › {currentSlug}
+              </div>
               <div className="google-title">
-                {doc.seoTitle || doc.title || 'Título del artículo'}
+                {doc.seoTitle || doc.title || (siteType === 'landing' ? 'Título de la landing' : 'Título del artículo')}
               </div>
               <div className="google-desc">
                 {doc.seoDesc ||
@@ -534,21 +546,23 @@ export function InspectorSidebar({
               </div>
             </div>
 
-            <div className="form-group">
-              <label
-                className="form-label"
-                style={{ justifyContent: 'flex-start', gap: '8px', cursor: 'pointer' }}
-              >
-                <input
-                  type="checkbox"
-                  checked={doc.showToc !== false}
-                  onChange={(e) =>
-                    onUpdateDoc((prev) => ({ ...prev, showToc: e.target.checked }))
-                  }
-                />
-                <span>Mostrar Tabla de Contenidos en el artículo</span>
-              </label>
-            </div>
+            {siteType !== 'landing' && (
+              <div className="form-group">
+                <label
+                  className="form-label"
+                  style={{ justifyContent: 'flex-start', gap: '8px', cursor: 'pointer' }}
+                >
+                  <input
+                    type="checkbox"
+                    checked={doc.showToc !== false}
+                    onChange={(e) =>
+                      onUpdateDoc((prev) => ({ ...prev, showToc: e.target.checked }))
+                    }
+                  />
+                  <span>Mostrar Tabla de Contenidos en el artículo</span>
+                </label>
+              </div>
+            )}
           </div>
         )}
 
@@ -574,7 +588,9 @@ export function InspectorSidebar({
             </div>
 
             <div className="form-group">
-              <label className="form-label">Estructura del artículo (H2 / H3)</label>
+              <label className="form-label">
+                {siteType === 'landing' ? 'Estructura de la página (H2 / H3)' : 'Estructura del artículo (H2 / H3)'}
+              </label>
               <div className="sidebar-toc-list">
                 {headings.length > 0 ? (
                   headings.map((h) => (

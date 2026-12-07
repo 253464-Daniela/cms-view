@@ -101,6 +101,11 @@ export function useSiteCreateViewModel(onNotify: (msg: string) => void) {
     setTemplateRepo(nextType === 'landing' ? 'astro-landing' : 'astro-blog');
   };
 
+  const handleTemplateRepoChange = (nextRepo: string) => {
+    setTemplateRepo(nextRepo);
+    setSiteType(nextRepo.toLowerCase().includes('landing') ? 'landing' : 'blog');
+  };
+
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setError(null);
@@ -153,6 +158,7 @@ export function useSiteCreateViewModel(onNotify: (msg: string) => void) {
     handleNameChange,
     handleSlugChange,
     handleSiteTypeChange,
+    handleTemplateRepoChange,
     setTemplateRepo,
     setDeployProvider,
     setGithubRepoFullName: handleGithubRepoChange,

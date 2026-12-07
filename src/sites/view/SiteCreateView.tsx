@@ -65,7 +65,7 @@ export function SiteCreateView({ onNotify }: SiteCreateViewProps) {
           <select
             id="template-repo"
             value={vm.templateRepo}
-            onChange={(e) => vm.setTemplateRepo(e.target.value)}
+            onChange={(e) => vm.handleTemplateRepoChange(e.target.value)}
           >
             <option value="astro-blog">astro-blog</option>
             <option value="astro-landing">astro-landing</option>
