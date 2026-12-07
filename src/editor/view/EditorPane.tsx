@@ -1080,7 +1080,7 @@ export function EditorPane({
           </span>
           <span className="pane-subhint">Arrastra el tirador para reordenar secciones</span>
         </div>
-        {!doc.coverEnabled && (
+        {siteType !== 'landing' && !doc.coverEnabled && (
           <button
             type="button"
             className="btn btn-sm"
@@ -1094,12 +1094,12 @@ export function EditorPane({
 
       <section className="pane pane-editor">
         <div className="editor-container">
-          {doc.coverEnabled && (
+          {siteType !== 'landing' && doc.coverEnabled && (
             <div className={`cover-box ${doc.coverImage ? 'has-image' : ''}`}>
               <div className="cover-box-header">
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
                   <IconImage size={14} />
-                  Portada del artículo
+                  {siteType === 'landing' ? 'Imagen principal de la landing' : 'Portada del artículo'}
                 </span>
                 <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
                   <label
@@ -1197,7 +1197,7 @@ export function EditorPane({
               ref={titleRef}
               className="title-input"
               rows={1}
-              placeholder="Título del artículo técnico..."
+              placeholder={siteType === 'landing' ? 'Título de la landing page...' : 'Título del artículo técnico...'}
               value={doc.title}
               onChange={(e) => {
                 autoResizeEl(e.target);

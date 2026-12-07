@@ -150,7 +150,7 @@ export function EditorView({
                 className="btn"
                 onClick={vm.createNewBlankPost}
               >
-                + Nuevo Doc
+                {vm.activeSiteType === 'landing' ? '+ Nueva Página' : '+ Nuevo Artículo'}
               </button>
               <button
                 type="button"
@@ -217,7 +217,7 @@ export function EditorView({
           {vm.canEdit && (
             <EditorPane
               doc={vm.doc}
-              siteType={vm.sites.find((s) => s.id === vm.activeSiteId)?.site_type || 'blog'}
+              siteType={vm.activeSiteType}
               focusedBlockId={vm.focusedBlockId}
               draggedBlockId={vm.draggedBlockId}
               dropHint={vm.dropHint}
@@ -247,7 +247,7 @@ export function EditorView({
           <PreviewPane
             doc={vm.doc}
             canEdit={vm.canEdit}
-            siteType={vm.sites.find((s) => s.id === vm.activeSiteId)?.site_type || 'blog'}
+            siteType={vm.activeSiteType}
             stats={vm.stats}
             headings={vm.headings}
             viewMode={vm.canEdit ? vm.viewMode : 'preview'}
@@ -280,6 +280,7 @@ export function EditorView({
         {vm.canEdit && (
           <InspectorSidebar
             doc={vm.doc}
+            siteType={vm.activeSiteType}
             canEdit={vm.canEdit}
             stats={vm.stats}
             headings={vm.headings}

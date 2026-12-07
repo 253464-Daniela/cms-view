@@ -312,10 +312,34 @@ export const editorDocumentService = {
     }
   },
 
-  createEmptyPost(siteId?: string, authorName = 'Editor'): PostDocument {
+  createEmptyPost(
+    siteId?: string,
+    authorName = 'Editor',
+    siteType: 'landing' | 'blog' = 'blog',
+  ): PostDocument {
+    if (siteType === 'landing') {
+      return {
+        siteId,
+        title: 'Landing principal',
+        excerpt: '',
+        coverEnabled: false,
+        coverImage: '',
+        status: 'draft',
+        slug: '',
+        category: 'Landing',
+        tags: [],
+        author: authorName,
+        date: new Date().toISOString().slice(0, 10),
+        seoTitle: '',
+        seoDesc: '',
+        showToc: false,
+        typography: defaultTypography(),
+        blocks: [this.createBlock('hero'), this.createBlock('features')],
+      };
+    }
     return {
       siteId,
-      title: 'Nuevo documento',
+      title: 'Nuevo artículo',
       excerpt: '',
       coverEnabled: true,
       coverImage: '',
